@@ -1,4 +1,4 @@
-import { Button, Card, Field, Page, Pill, Text, s } from '@/components/agro/ui';
+import { Button, Card, Field, Pill, Text, s } from '@/components/agro/ui';
 import { useAgro } from '@/contexts/agro-context';
 import { useTheme } from '@/contexts/theme-context';
 import { readSoilReport, soilChoices } from '@/services/farm-planner';
@@ -8,7 +8,7 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Image, Platform, StyleSheet, View } from 'react-native';
 
-export default function SoilScanScreen() {
+export default function SoilScanner() {
   const { colors } = useTheme();
   const { setSoilScans } = useAgro();
   const [photo, setPhoto] = useState<ImagePicker.ImagePickerAsset>();
@@ -75,14 +75,19 @@ export default function SoilScanScreen() {
       const readings = Object.keys(measured).length ? readSoilReport(JSON.stringify(measured)) : {};
       const capturedAt = Date.now();
       setSoilScans(previous => [{ id: String(capturedAt), capturedAt, imageUri: photo.uri, analysis, readings }, ...previous]);
-      router.navigate({ pathname: '/dashboard', params: { section: 'planner' } });
+      setPhoto(undefined);
+      setAnalysis(undefined);
+      setPh('');
+      setMoisture('');
+      setTexture('');
+      router.navigate('/dashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Check your measured values.');
     }
   }
 
   return (
-    <Page>
+    <>
       <Card>
         <Text style={s.sectionTitle}>Scan a soil sample</Text>
         <Text style={s.text}>Fill the center of the frame with bare soil in even daylight. The scan describes visible color and contrast.</Text>
@@ -112,7 +117,7 @@ export default function SoilScanScreen() {
         <Button title="Save soil scan" icon="checkmark-outline" disabled={!!activity} onPress={save} />
       </Card>}
       {!!error && <Text accessibilityRole="alert" style={{ color: colors.orange }}>{error}</Text>}
-    </Page>
+    </>
   );
 }
 

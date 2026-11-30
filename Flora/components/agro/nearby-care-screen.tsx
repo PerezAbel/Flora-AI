@@ -1,3 +1,5 @@
+import { AccountPage } from "@/components/agro/account-page";
+import type { PropsWithChildren } from "react";
 import ExpertMap from '@/components/agro/expert-map';
 import { Button, Card, Field, Icon, Page, Pill, Sheet, Text, s } from '@/components/agro/ui';
 import { imageSource, photos, useAgro } from '@/contexts/agro-context';
@@ -14,6 +16,10 @@ const emptyDraft: Draft = {
   services: '', description: '', hours: '', fees: '', farmVisits: false,
 };
 const makeListingId = () => 'practice-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+
+function MyVetsPage({ children }: PropsWithChildren) {
+  return <AccountPage>{children}</AccountPage>;
+}
 
 export default function NearbyCareScreen({ management = false }: { management?: boolean }) {
   const { colors } = useTheme();
@@ -134,9 +140,10 @@ export default function NearbyCareScreen({ management = false }: { management?: 
     void openLink('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(search + (area.trim() ? ' in ' + area.trim() : ' near me')));
   };
 
+  const CarePage = management ? MyVetsPage : Page;
   return (
     <View style={[styles.screen, { backgroundColor: colors.bg }]}>
-      <Page>
+      <CarePage>
         {!management && (
           <View style={styles.mapSection}>
             <ExpertMap center={position} pins={pins} onSelect={id => { setNotice(''); setDetailId(id); }} />
@@ -212,7 +219,7 @@ export default function NearbyCareScreen({ management = false }: { management?: 
         )}
         {!management && <Button title="Find providers in Google Maps" secondary icon="map-outline" onPress={searchMaps} />}
         {management && <Text style={s.small}>Practice drafts are saved for this app session.</Text>}
-      </Page>
+      </CarePage>
       {management && (
         <Sheet visible={showForm} title={editingId ? 'Edit your practice' : 'List your practice'} onClose={() => setShowForm(false)}>
           <Text style={s.small}>Describe your practice and the services farmers can contact you for. This saves a session preview.</Text>

@@ -1,29 +1,17 @@
 import { Icon, Text, type IconName } from "@/components/agro/ui";
-import AppTopBar from "@/components/app-top-bar";
+import { FloraPageHeader } from "@/components/flora-page-header";
+import { useLanguage } from "@/contexts/language-context";
 import { useTheme } from "@/contexts/theme-context";
 import { FloraLogo } from "@/components/flora-logo";
 import { Tabs } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import { type ComponentProps } from "react";
 import {
-  SafeAreaView,
   useSafeAreaInsets,
 } from "react-native-safe-area-context";
 
 type FarmTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>["tabBar"]>>[0];
 
-function Header({ title }: { title: string }) {
-  const { colors, mode } = useTheme();
-  return (
-    <SafeAreaView edges={["top"]} style={{ backgroundColor: colors.bg }}>
-      <StatusBar style={mode === "dark" ? "light" : "dark"} />
-      <View style={styles.header}>
-        <AppTopBar title={title} dark={mode === "dark"} />
-      </View>
-    </SafeAreaView>
-  );
-}
 const sections: { name: string; title: string; detail: string; icon?: IconName }[] = [
   { name: "home", title: "Flora AI", detail: "AI scanner for crops, livestock and soil" },
   { name: "dashboard", title: "Farm Dashboard", detail: "Weather, crops, soil scans and farm overview", icon: "grid-outline" },
@@ -36,6 +24,7 @@ const sections: { name: string; title: string; detail: string; icon?: IconName }
 
 function FarmTabBar({ state, emitter, navigateToTab }: FarmTabBarProps) {
   const { colors } = useTheme();
+  const { tr } = useLanguage();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const compact = width - insets.left - insets.right < 400;
@@ -53,7 +42,7 @@ function FarmTabBar({ state, emitter, navigateToTab }: FarmTabBarProps) {
               key={route.key}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
-              accessibilityLabel={`${section.title}: ${section.detail}`}
+              accessibilityLabel={`${tr(section.title)}: ${tr(section.detail)}`}
               onPress={() => {
                 const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
                 if (!selected && !event.defaultPrevented) navigateToTab(route.key);
@@ -68,7 +57,7 @@ function FarmTabBar({ state, emitter, navigateToTab }: FarmTabBarProps) {
                   <FloraLogo />
                 )}
               </View>
-              <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.tabLabel, { color, fontSize: compact ? 8 : 9, fontWeight: selected ? "700" : "500" }]}>{section.title.replace(/ /g, "\n")}</Text>
+              <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.tabLabel, { color, fontSize: compact ? 8 : 9, fontWeight: selected ? "700" : "500" }]}>{tr(section.title)}</Text>
             </Pressable>
           );
         })}
@@ -81,19 +70,20 @@ export const unstable_settings = { initialRouteName: "home" };
 
 export default function TabLayout() {
   const { colors } = useTheme();
+  const { tr } = useLanguage();
   return (
     <Tabs
       tabBar={props => <FarmTabBar {...props} />}
       screenOptions={{
-        header: ({ options }) => <Header title={options.title ?? "Farm Intelligence"} />,
+        header: ({ options }) => <FloraPageHeader title={options.title ?? "Farm Intelligence"} />,
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >
       {sections.map(section => (
-        <Tabs.Screen key={section.name} name={section.name} options={{ title: section.title, headerShown: true }} />
+        <Tabs.Screen key={section.name} name={section.name} options={{ title: tr(section.title), headerShown: true }} />
       ))}
-      <Tabs.Screen name="profile" options={{ title: "Profile", headerShown: true, href: null }} />
-      <Tabs.Screen name="current-updates" options={{ title: "Notifications", href: null }} />
+      <Tabs.Screen name="profile" options={{ title: tr("Profile"), headerShown: true }} />
+      <Tabs.Screen name="current-updates" options={{ title: tr("Notifications"), headerShown: true }} />
     </Tabs>
   );
 }
@@ -103,11 +93,5 @@ const styles = StyleSheet.create({
   tab: { flex: 1, minWidth: 0, minHeight: 64, paddingHorizontal: 1, paddingVertical: 6, alignItems: "center", justifyContent: "center", gap: 5 },
   tabIcon: { width: 26, height: 22, alignItems: "center", justifyContent: "center" },
   tabLabel: { height: 24, lineHeight: 12, textAlign: "center", alignSelf: "stretch" },
-  header: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    width: "100%",
-    maxWidth: 760,
-    alignSelf: "center",
-  },
+
 });

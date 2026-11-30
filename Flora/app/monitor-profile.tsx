@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Image, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Button, Card, Field, IconButton, Page, Pill, Text, s } from '@/components/agro/ui';
+import { Button, Card, Field, Page, Pill, Text, s } from '@/components/agro/ui';
 import { useMonitoring, type MonitoredProfile, type MonitorStatus } from '@/contexts/monitoring-context';
 import { useTheme } from '@/contexts/theme-context';
 import { validCheckDate } from '@/components/agro/monitoring';
@@ -32,5 +32,5 @@ export default function MonitorProfileScreen() {
   const { profiles, ready, error } = useMonitoring();
   const { colors } = useTheme();
   const profile = profiles.find(p => p.id === id);
-  return <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: colors.bg }}><Page><View style={s.row}><IconButton name="arrow-back" label="Back to dashboard" onPress={() => router.navigate('/dashboard')} /><Text style={s.sectionTitle}>Care profile</Text></View>{profile ? <ProfileDetails key={profile.id} profile={profile} /> : <Text>{error || (ready ? 'Profile not found.' : 'Loading profile…')}</Text>}</Page></SafeAreaView>;
+  return <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.bg }}><Page>{profile ? <ProfileDetails key={profile.id} profile={profile} /> : <Text>{error || (ready ? 'Profile not found.' : 'Loading profile…')}</Text>}</Page></SafeAreaView>;
 }

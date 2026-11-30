@@ -1,4 +1,5 @@
-import { Button, Card, Field, Page, Text, s } from '@/components/agro/ui';
+import { AccountPage } from "@/components/agro/account-page";
+import { Button, Card, Field, Text, s } from '@/components/agro/ui';
 import { apiRequest, hasSession } from '@/services/api';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -29,7 +30,7 @@ export default function FeedbackScreen() {
   }
 
   return (
-    <Page>
+    <AccountPage>
       <Card>
         <Text style={s.sectionTitle}>Send feedback</Text>
         {hasSession() ? (
@@ -45,6 +46,6 @@ export default function FeedbackScreen() {
         )}
         {!!status && <Text accessibilityLiveRegion="polite" style={s.small}>{status}</Text>}
       </Card>
-    </Page>
+    </AccountPage>
   );
 }

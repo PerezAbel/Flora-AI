@@ -1,4 +1,3 @@
-import AppTopBar from '@/components/app-top-bar';
 import { StyleSheet, Text, View } from 'react-native';
 
 type Props = {
@@ -9,7 +8,6 @@ type Props = {
 export default function SectionScreen({ title, body }: Props) {
   return (
     <View style={styles.screen}>
-      <AppTopBar />
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.body}>{body}</Text>
     </View>

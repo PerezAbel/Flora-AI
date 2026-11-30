@@ -8,8 +8,9 @@ import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-nativ
 
 export default function LoginPage() {
   const { tr } = useLanguage();
-  const { method, from } = useLocalSearchParams<{ method?: string; from?: string }>();
-  const returnToFeedback = from === 'feedback';
+  const { method, from, farmId, deviceType, transport } = useLocalSearchParams<{ method?: string; from?: string; farmId?: string; deviceType?: string; transport?: string }>();
+  const deviceSetup = from === 'plugins';
+  const feedback = from === 'feedback';
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const phone = method === 'phone';
@@ -19,15 +20,19 @@ export default function LoginPage() {
     if (phone) { Alert.alert('Email sign-in required', 'Use your registered email address to sign in.'); return; }
     if (!name.trim() || !password) { Alert.alert('Sign in', 'Enter your email and password.'); return; }
     setBusy(true);
-    try { await signIn(name, password); router.replace(returnToFeedback ? '/feedback' : '/home'); }
+    try {
+      await signIn(name, password);
+      if (deviceSetup) router.dismissTo({ pathname: '/device-setup', params: { farmId, deviceType, transport } });
+      else router.replace(feedback ? '/feedback' : '/home');
+    }
     catch (error) { Alert.alert('Sign-in failed', error instanceof Error ? error.message : 'Please try again.'); }
     finally { setBusy(false); }
   };
 
-  if (LOCAL_MODEL_URL && !returnToFeedback) return <Redirect href="/home" />;
+  if (LOCAL_MODEL_URL && !deviceSetup && !feedback && from !== 'recovery') return <Redirect href="/home" />;
 
   return (
-    <ReferenceScreen source={require('@/assets/images/4.png')}>
+    <ReferenceScreen belowHeader source={require('@/assets/images/4.png')}>
       <View accessible accessibilityRole="image" accessibilityLabel="Agro Farm Kenya" style={styles.brand} />
       <View style={styles.card}>
         <Text accessibilityRole="header" style={styles.title}>{tr('Login')}</Text>
@@ -43,7 +48,7 @@ export default function LoginPage() {
         <Pressable accessibilityRole="button" disabled={busy} onPress={() => void login()} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
           <Text style={styles.buttonText}>{tr(busy ? 'Signing in…' : 'Log in')}</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={() => Alert.alert(tr('Forgot Password?'), tr('Password reset is not connected yet.'))} style={styles.forgot}>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/reset-password')} style={styles.forgot}>
           <Text style={styles.linkText}>{tr('Forgot Password?')}</Text>
         </Pressable>
         <Pressable accessibilityRole="link" onPress={() => router.push('/signup')} style={styles.signup}>

@@ -1,8 +1,8 @@
 import { useAgentData } from '@/contexts/agent-data-context';
 import { imageSource, photos } from '@/contexts/agro-context';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useLanguage } from '@/contexts/language-context';
 import { useTheme } from '@/contexts/theme-context';
 
@@ -16,12 +16,6 @@ export default function HistoryScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content} style={[styles.screen, { backgroundColor: colors.bg }]}>
-      <View style={styles.headerRow}>
-          <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons color={colors.muted} name="chevron-back" size={20} />
-        </Pressable>
-        <Text style={[styles.title, { color: colors.text }]}>{mode === 'animal' ? tr('Animal Scan History') : mode === 'crop' ? tr('Crop Scan History') : tr('Scan History')}</Text>
-      </View>
       <Text style={[styles.subTitle, { color: colors.muted }]}>{tr('Recent scans and care previews saved during this app session')}</Text>
       {!entries.length && <Text style={{ color: colors.muted }}>No scans yet. Take or upload a photo from Farm AI.</Text>}
 
@@ -53,22 +47,6 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     paddingBottom: 40,
-  },
-  title: {
-    color: '#0F172A',
-    fontSize: 28,
-    fontWeight: '800',
-  },
-  headerRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-  },
-  backButton: {
-    alignItems: 'center',
-    height: 28,
-    justifyContent: 'center',
-    marginRight: 6,
-    width: 28,
   },
   subTitle: {
     color: '#64748B',

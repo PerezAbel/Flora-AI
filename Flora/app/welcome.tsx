@@ -8,7 +8,7 @@ export default function LandingPage() {
   const { tr } = useLanguage();
 
   return (
-    <ReferenceScreen source={require('@/assets/images/2.png')}>
+    <ReferenceScreen belowHeader source={require('@/assets/images/2.png')}>
       <View pointerEvents="none" accessible={false} style={styles.titleBackground}>
         <Image source={require('@/assets/images/landing-without-title.png')} contentFit="fill" style={styles.titleArtwork} accessible={false} />
       </View>
@@ -23,7 +23,7 @@ export default function LandingPage() {
       <Pressable accessibilityRole="button" accessibilityLabel={tr('Sign in with email')} onPress={() => router.push('/login')} style={styles.email} />
       <Pressable accessibilityRole="button" accessibilityLabel={tr('Sign in with phone')} onPress={() => router.push({ pathname: '/login', params: { method: 'phone' } })} style={styles.phone} />
       <Pressable accessibilityRole="link" accessibilityLabel={tr('Sign up now')} onPress={() => router.push('/signup')} style={({ pressed }) => [styles.signup, pressed && styles.pressed]} />
-      <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/dashboard', params: { section: 'planner' } })} style={styles.demo}>
+      <Pressable accessibilityRole="link" onPress={() => router.push('/farm-forecast')} style={styles.demo}>
         <Text style={styles.demoText}>Try the Crop Planner</Text>
       </Pressable>
     </ReferenceScreen>

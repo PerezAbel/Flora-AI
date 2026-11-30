@@ -11,6 +11,7 @@ import {
   ActivityIndicator,
   Image,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -206,7 +207,7 @@ export default function CommunityTab() {
   const [discussionQuery, setDiscussionQuery] = useState("");
   const [topic, setTopic] = useState("All Posts");
   const visiblePosts = posts.filter(post => {
-    const content = `${post.text} ${post.name} ${post.tag}`.toLowerCase();
+    const content = `${post.title ?? ""} ${post.text} ${post.name} ${post.tag}`.toLowerCase();
     const matchesTopic = topic === "All Posts" || (topic === "Animal Health" ? /animal|goat|cattle|chicken|livestock/.test(content) : topic === "Market" ? /market|sell|price|harvest/.test(content) : /crop|maize|leaf|leaves|seed|field/.test(content));
     return matchesTopic && content.includes(discussionQuery.toLowerCase().trim());
   });
@@ -242,6 +243,8 @@ export default function CommunityTab() {
      COMMENT STATE
   ===================================================== */
 
+  const [postOptions, setPostOptions] = useState<Post>();
+  const [shareNotice, setShareNotice] = useState("");
   const [activePost, setActivePost] =
     useState<string>();
 
@@ -365,12 +368,6 @@ export default function CommunityTab() {
     setVideo(undefined);
 
     setScreen("editor");
-  };
-
-  const openStoryComposer = () => {
-    setStory(undefined);
-    setStoryMedia(undefined);
-    setStoryComposer(true);
   };
 
   /* =====================================================
@@ -641,22 +638,13 @@ export default function CommunityTab() {
      LIKE POST
   ===================================================== */
 
-  const like = (post: Post) => {
-    setPosts((old) =>
-      old.map((p) =>
-        p.id === post.id
-          ? {
-              ...p,
-
-              liked: !p.liked,
-
-              likes:
-                p.likes +
-                (p.liked ? -1 : 1),
-            }
-          : p
-      )
-    );
+  const vote = (id: string, direction: -1 | 1) => {
+    setPosts(old => old.map(post => {
+      if (post.id !== id) return post;
+      const previous = post.vote ?? 0;
+      const selected = previous === direction ? 0 : direction;
+      return { ...post, vote: selected, likes: post.likes - previous + selected };
+    }));
   };
 
   /* =====================================================
@@ -690,18 +678,18 @@ export default function CommunityTab() {
      SHARE POST
   ===================================================== */
 
-  const sharePost = async (
-    post: Post
-  ) => {
+  const sharePost = async (post: Post) => {
+    const message = `${post.name} on Flora AI\n\n${[post.title, post.text].filter(Boolean).join("\n")}`;
+    setShareNotice("");
     try {
-      await Share.share({
-        message:
-          `${post.name} on AGRO AI:\n\n${post.text}`,
-      });
-    } catch {
-      setError(
-        "Sharing is unavailable on this device."
-      );
+      if (Platform.OS === "web" && typeof navigator.share !== "function") {
+        await navigator.clipboard.writeText(message);
+        setShareNotice("Post copied to your clipboard.");
+      } else {
+        await Share.share({ message });
+      }
+    } catch (cause) {
+      if (!(cause instanceof Error && cause.name === "AbortError")) setShareNotice("Sharing is unavailable on this device.");
     }
   };
 
@@ -771,156 +759,61 @@ export default function CommunityTab() {
      REUSABLE POST COMPONENT
   ===================================================== */
 
-  const renderPost = (
-    post: Post
-  ) => (
-    <View
-      key={post.id}
-      style={[styles.post, { backgroundColor: colors.card, borderColor: colors.line }]}
-    >
-      {/* POST HEADER */}
-
-      <View style={styles.postHeader}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={
-            `View ${post.name}'s profile`
-          }
-          onPress={() => {
-            const farmer =
-              farmers.find(
-                (item) =>
-                  item.handle ===
-                  post.handle.split(" · ")[0]
-              );
-
-            if (farmer) {
-              openFarmer(farmer);
-            } else {
-              router.navigate("/profile");
-            }
-          }}
-        >
-          <Image
-            source={imageSource(
-              avatar(post.avatar)
-            )}
-            style={styles.avatar}
-          />
-        </Pressable>
-
-        <View style={{ flex: 1 }}>
-          <Text style={styles.name}>
-            {post.name}
-          </Text>
-
-          <Text style={styles.postHandle}>
-            {post.handle}
-          </Text>
-        </View>
-
-        <IconButton name="paper-plane-outline" label="Share discussion" onPress={() => void sharePost(post)} />
-      </View>
-
-      {/* POST CAPTION */}
-
-      {!!post.text && (
-        <Text style={[styles.postCaption, { color: colors.text }]}>
-          {post.text}
-        </Text>
-      )}
-
-      {/* POST PHOTO */}
-
-      {post.image && (
-        <Image
-          source={imageSource(
-            post.image
-          )}
-          style={styles.postImage}
-          resizeMode="cover"
-        />
-      )}
-
-      {/* POST VIDEO */}
-
-      {post.videoUri && (
-        <PostVideo
-          uri={post.videoUri}
-          height={350}
-        />
-      )}
-
-      {/* POST ACTIONS */}
-
-      <View style={styles.postActions}>
-        <View style={styles.postActionsLeft}>
-
-          {/* LIKE */}
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={
-              post.liked
-                ? "Unlike post"
-                : "Like post"
-            }
-            accessibilityState={{
-              selected: !!post.liked,
-            }}
-            onPress={() =>
-              like(post)
-            }
-            style={styles.postAction}
-          >
-            <Icon
-              name={
-                post.liked
-                  ? "thumbs-up"
-                  : "thumbs-up-outline"
-              }
-              size={16}
-              color={
-                post.liked
-                  ? COLORS.red
-                  : colors.muted
-              }
-            />
-
-            <Text style={s.small}>
-              {post.likes}
-            </Text>
+  const renderPost = (post: Post) => {
+    const [place, time] = post.handle.split(" · ");
+    const title = post.title ?? post.text;
+    return (
+      <View key={post.id} style={[styles.post, { backgroundColor: colors.card, borderColor: colors.line }]}>
+        <View style={styles.postHeader}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`View ${post.name}'s profile`} onPress={() => {
+            const farmer = farmers.find(item => item.handle === place);
+            if (farmer) openFarmer(farmer);
+            else router.navigate("/profile");
+          }} style={styles.postAuthor}>
+            <Image source={imageSource(avatar(post.avatar))} style={styles.avatar} accessible={false} />
+            <View style={{ flex: 1 }}>
+              <Text numberOfLines={1} style={styles.name}>{post.name}</Text>
+              <Text numberOfLines={1} style={styles.postHandle}>{[place, time].filter(Boolean).join(" · ")}</Text>
+            </View>
           </Pressable>
-
-          {/* COMMENTS */}
-
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="View comments"
-            onPress={() =>
-              setActivePost(post.id)
-            }
-            style={styles.postAction}
-          >
-            <Icon
-              name="chatbubble-outline"
-              size={16}
-              color={colors.text}
-            />
-
-            <Text style={s.small}>
-              {post.comments.length}
-            </Text>
-          </Pressable>
-
+          <IconButton name="ellipsis-horizontal" label={`Post options for ${post.name}`} onPress={() => setPostOptions(post)} />
         </View>
-
-        <Pressable accessibilityRole="button" accessibilityLabel="Share post" onPress={() => void sharePost(post)} style={styles.postAction}><Icon name="share-outline" size={15} color={colors.muted} /><Text style={{ fontSize: 11 }}>Share</Text></Pressable>
-        <Pressable accessibilityRole="button" onPress={() => { const agent = post.tag === "Animal Health" ? "animal" : "crop"; const sessionId = createSession(agent, post.text, buildCareReply(agent)); router.push({ pathname: "/chat-conversation", params: { sessionId } }); }} style={{ backgroundColor: colors.raised, borderRadius: 7, padding: 8 }}><Text style={{ color: colors.mint, fontSize: 10, fontWeight: "700" }}>Ask Expert</Text></Pressable>
-
+        <View style={[styles.topicTag, { backgroundColor: colors.raised }]}>
+          <Icon name="leaf-outline" size={12} />
+          <Text style={[styles.topicTagText, { color: colors.mint }]}>{post.tag}</Text>
+        </View>
+        {!!title && <Text accessibilityRole="header" style={styles.postTitle}>{title}</Text>}
+        {!!post.title && !!post.text && <Text style={styles.postCaption}>{post.text}</Text>}
+        {post.image && (
+          <Image source={imageSource(post.image)} style={styles.postImage} resizeMode="cover" accessibilityLabel={`Photo from ${post.name}'s post`} />
+        )}
+        {post.videoUri && <View style={styles.postMedia}><PostVideo uri={post.videoUri} height={350} /></View>}
+        <View style={[styles.postActions, { borderTopColor: colors.line }]}>
+          <View style={[styles.votes, { backgroundColor: colors.raised }]}>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Upvote post by ${post.name}`}
+              accessibilityState={{ selected: post.vote === 1 }} onPress={() => vote(post.id, 1)} style={styles.vote}>
+              <Icon name={post.vote === 1 ? "arrow-up-circle" : "arrow-up-outline"} size={18} color={post.vote === 1 ? colors.mint : colors.text} />
+            </Pressable>
+            <Text style={styles.actionLabel}>{post.likes}</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Downvote post by ${post.name}`}
+              accessibilityState={{ selected: post.vote === -1 }} onPress={() => vote(post.id, -1)} style={styles.vote}>
+              <Icon name={post.vote === -1 ? "arrow-down-circle" : "arrow-down-outline"} size={18} color={post.vote === -1 ? colors.mint : colors.text} />
+            </Pressable>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel={`View comments on ${post.name}'s post`}
+            onPress={() => setActivePost(post.id)} style={styles.postAction}>
+            <Icon name="chatbubble-outline" size={17} color={colors.mint} />
+            <Text style={styles.actionLabel}>{post.comments.length}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Share post by ${post.name}`}
+            onPress={() => void sharePost(post)} style={[styles.postAction, styles.shareAction]}>
+            <Icon name="share-social-outline" size={17} />
+            <Text style={styles.actionLabel}>Share</Text>
+          </Pressable>
+        </View>
       </View>
-    </View>
-  );
+    );
+  };
 
   /* =====================================================
      SCREEN RENDERING
@@ -1749,12 +1642,28 @@ export default function CommunityTab() {
         showsVerticalScrollIndicator={false}
       >
 
-        <View style={{ backgroundColor: colors.card, padding: 19, gap: 12, borderBottomWidth: 1, borderBottomColor: colors.line, marginBottom: 14 }}>
-          <View style={s.between}><Text style={s.sectionTitle}>Discussions</Text><Pressable accessibilityRole="button" accessibilityLabel="Create a post" onPress={openCreatePost} style={{ backgroundColor: colors.mint, width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" }}><Icon name="add" color="#FFFFFF" size={22} /></Pressable></View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 11, borderRadius: 11, backgroundColor: colors.raised }}><Icon name="search" size={15} color={colors.muted} /><TextInput accessibilityLabel="Search discussions" placeholder="Search discussions..." placeholderTextColor={colors.muted} value={discussionQuery} onChangeText={setDiscussionQuery} style={{ flex: 1, paddingVertical: 8, color: colors.text, fontSize: 12 }} /></View>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>{["All Posts", "Crop Issues", "Animal Health", "Market"].map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: topic === item }} onPress={() => setTopic(item)} style={{ backgroundColor: topic === item ? colors.mint : colors.raised, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20 }}><Text style={{ fontSize: 10, fontWeight: "600", color: topic === item ? "#FFFFFF" : colors.text }}>{item}</Text></Pressable>)}</ScrollView>
+        <View style={[styles.feedToolbar, { borderBottomColor: colors.line }]}>
+          <View style={s.row}>
+            <View style={[styles.searchBar, { backgroundColor: colors.raised }]}>
+              <Icon name="search" size={16} color={colors.muted} />
+              <TextInput accessibilityLabel="Search discussions" placeholder="Search discussions…" placeholderTextColor={colors.muted}
+                value={discussionQuery} onChangeText={setDiscussionQuery} style={[styles.feedSearchInput, { color: colors.text }]} />
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Create a post" onPress={openCreatePost}
+              style={[styles.createPost, { backgroundColor: colors.mint }]}>
+              <Icon name="add" color={colors.bg} size={23} />
+            </Pressable>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>
+            {["All Posts", "Crop Issues", "Animal Health", "Market"].map(item => <Pressable key={item} accessibilityRole="button"
+              accessibilityState={{ selected: topic === item }} onPress={() => setTopic(item)}
+              style={[styles.filterChip, { backgroundColor: topic === item ? colors.mint : colors.raised }]}>
+              <Text style={{ fontSize: 11, fontWeight: "700", color: topic === item ? colors.bg : colors.text }}>{item}</Text>
+            </Pressable>)}
+          </ScrollView>
         </View>
-        <View style={{ paddingHorizontal: 15 }}>{visiblePosts.map(renderPost)}</View>
+        {!!shareNotice && <Text accessibilityLiveRegion="polite" style={[s.small, styles.feedNotice]}>{shareNotice}</Text>}
+        <View style={styles.feedPosts}>{visiblePosts.map(renderPost)}</View>
         {posts.length > 0 && visiblePosts.length === 0 && <Text style={{ padding: 20, color: colors.muted }}>No discussions match your search.</Text>}
         {/* EMPTY FEED */}
 
@@ -1786,7 +1695,6 @@ export default function CommunityTab() {
 
         )}
 
-        <View style={{ flexDirection: "row", justifyContent: "center", padding: 16, gap: 12 }}><IconButton name="people-outline" label="Discover farmers" onPress={() => setScreen("discover")} /><IconButton name="play-circle-outline" label="Watch short videos" onPress={() => openShortVideos("feed")} /><IconButton name="camera-outline" label="Create story" onPress={openStoryComposer} /></View>
         {!!error && (
 
           <Text style={styles.errorText}>
@@ -1812,6 +1720,18 @@ export default function CommunityTab() {
           COMMENTS
       ================================================= */}
 
+      {postOptions && <Sheet visible title="Post options" onClose={() => setPostOptions(undefined)}>
+        <Button title="Share post" icon="share-social-outline" secondary onPress={() => {
+          setPostOptions(undefined);
+          void sharePost(postOptions);
+        }} />
+        <Button title="Ask Expert" icon="sparkles-outline" onPress={() => {
+          const agent = postOptions.tag === "Animal Health" ? "animal" : "crop";
+          const sessionId = createSession(agent, postOptions.text, buildCareReply(agent));
+          setPostOptions(undefined);
+          router.push({ pathname: "/chat-conversation", params: { sessionId } });
+        }} />
+      </Sheet>}
       <Sheet
         visible={!!selectedPost}
         title="Comments"
@@ -2129,106 +2049,32 @@ const styles = StyleSheet.create({
      POSTS
   ===================================================== */
 
-  post: {
-    backgroundColor: C.card,
-
-    width: "100%",
-
-    overflow: "hidden",
-
-    marginBottom: 14,
-    borderWidth: 1,
-    borderRadius: 15,
-    padding: 14,
-  },
-
-  postHeader: {
-    flexDirection: "row",
-
-    alignItems: "center",
-
-    gap: 10,
-
-    padding: 0,
-  },
-
-  avatar: {
-    width: 36,
-    height: 36,
-
-    borderRadius: 18,
-
-    backgroundColor: C.raised,
-  },
-
-  name: {
-    color: C.text,
-
-    fontSize: 13,
-    fontWeight: "700",
-  },
-
-  postHandle: {
-    color: C.muted,
-
-    fontSize: 10,
-
-    marginTop: 3,
-  },
-
-  postImage: {
-    width: "100%",
-
-    height: 155,
-    borderRadius: 12,
-
-    backgroundColor: C.raised,
-  },
-
-  videoContainer: {
-    width: "100%",
-
-    backgroundColor: "#000000",
-
-    overflow: "hidden",
-  },
-
-  postCaption: {
-    color: C.text,
-
-    fontSize: 13,
-    lineHeight: 20,
-
-    paddingTop: 12,
-    paddingBottom: 14,
-  },
-
-  postActions: {
-    flexDirection: "row",
-
-    justifyContent: "space-between",
-    alignItems: "center",
-
-    paddingTop: 8,
-  },
-
-  postActionsLeft: {
-    flexDirection: "row",
-
-    alignItems: "center",
-
-    gap: 12,
-  },
-
-  postAction: {
-    flexDirection: "row",
-
-    alignItems: "center",
-
-    gap: 6,
-
-    minHeight: 42,
-  },
+  feedToolbar: { width: "100%", maxWidth: 650, alignSelf: "center", paddingHorizontal: 14, paddingTop: 8, paddingBottom: 10, marginBottom: 12, gap: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  searchBar: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 11, borderRadius: 12 },
+  feedSearchInput: { flex: 1, minHeight: 41, fontSize: 13 },
+  createPost: { width: 43, height: 43, borderRadius: 14, alignItems: "center", justifyContent: "center" },
+  filterChip: { paddingHorizontal: 11, paddingVertical: 7, borderRadius: 10 },
+  feedPosts: { width: "100%", maxWidth: 650, alignSelf: "center", paddingHorizontal: 14 },
+  feedNotice: { paddingHorizontal: 16, paddingBottom: 8 },
+  post: { width: "100%", marginBottom: 16, borderWidth: 1, borderRadius: 20, padding: 12, gap: 10 },
+  postHeader: { flexDirection: "row", alignItems: "center", gap: 8 },
+  postAuthor: { flex: 1, flexDirection: "row", alignItems: "center", gap: 9 },
+  avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: C.raised },
+  name: { color: C.text, fontSize: 13, fontWeight: "700" },
+  postHandle: { color: C.muted, fontSize: 11, marginTop: 2 },
+  topicTag: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 4 },
+  topicTagText: { fontSize: 11, fontWeight: "700" },
+  postTitle: { color: C.text, fontSize: 19, lineHeight: 25, fontWeight: "800" },
+  postCaption: { color: C.muted, fontSize: 13, lineHeight: 19 },
+  postImage: { width: "100%", aspectRatio: 1.18, maxHeight: 460, borderRadius: 13, backgroundColor: C.raised },
+  postMedia: { borderRadius: 13, overflow: "hidden" },
+  videoContainer: { width: "100%", backgroundColor: "#000000", overflow: "hidden" },
+  postActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 10, paddingTop: 7, borderTopWidth: StyleSheet.hairlineWidth },
+  votes: { flexDirection: "row", alignItems: "center", borderRadius: 12 },
+  vote: { minHeight: 42, width: 39, alignItems: "center", justifyContent: "center" },
+  postAction: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 42, paddingHorizontal: 4 },
+  shareAction: { marginLeft: "auto" },
+  actionLabel: { color: C.text, fontWeight: "700", fontSize: 12 },
 
   /* =====================================================
      POST EDITOR

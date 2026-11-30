@@ -1,7 +1,7 @@
 import { useChatHistory } from '@/contexts/chat-history-context';
 import { useTheme } from '@/contexts/theme-context';
 import { ScanProfilePrompt } from '@/components/agro/monitoring';
-import { Icon, IconButton, Text } from '@/components/agro/ui';
+import { Icon, Text } from '@/components/agro/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { careGuidance } from '@/services/care-guidance';
@@ -29,8 +29,8 @@ export default function ChatConversationScreen() {
     nearBottom.current = true;
     sendMessage(session.id, input.trim()); setInput('');
   };
-  return <SafeAreaView edges={['top', 'bottom']} style={{ flex: 1, backgroundColor: colors.bg }}><KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-    <View style={[styles.header, { borderBottomColor: colors.line }]}><IconButton name="arrow-back" label="Back" onPress={() => router.canGoBack() ? router.back() : router.replace('/home')} /><View style={{ flex: 1 }}><Text style={{ fontSize: 18, fontWeight: '700' }}>Flora AI</Text><Text style={{ fontSize: 11, color: colors.muted }}>{session?.agent === 'animal' ? 'Animal care' : 'Plant care'} · Preview assistant</Text></View><Icon name="sparkles-outline" /></View>
+  return <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.bg }}><KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={[styles.header, { borderBottomColor: colors.line }]}><View style={{ flex: 1 }}><Text style={{ fontSize: 11, color: colors.muted }}>{session?.agent === 'animal' ? 'Animal care' : 'Plant care'} · Preview assistant</Text></View><Icon name="sparkles-outline" /></View>
     <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.messages} onScroll={event => { const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent; nearBottom.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 100; }} scrollEventThrottle={100} onContentSizeChange={() => { if (nearBottom.current) scroll.current?.scrollToEnd({ animated: true }); }}>
       {session?.messages.map(msg => <View key={msg.id} style={[styles.message, { alignSelf: msg.role === 'user' ? 'flex-end' : 'stretch', backgroundColor: msg.role === 'user' ? colors.raised : colors.card, borderColor: colors.line, maxWidth: msg.role === 'user' ? '88%' : '100%' }]}>
         <Text style={{ color: colors.mint, fontWeight: '700', fontSize: 12 }}>{msg.role === 'user' ? 'You' : 'Flora AI'}</Text>

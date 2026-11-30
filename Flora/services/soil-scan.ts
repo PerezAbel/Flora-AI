@@ -21,8 +21,10 @@ export type SoilScan = {
 export async function analyzeSoilPhoto(asset: ImagePickerAsset): Promise<SoilPhotoAnalysis> {
   const data = new FormData();
   if (Platform.OS === 'web') {
-    const file = asset.file ?? await fetch(asset.uri).then(response => response.blob());
-    data.append('file', file, asset.fileName ?? 'soil-photo.jpg');
+    const response = await fetch(asset.uri);
+    if (!response.ok) throw new Error('Could not read the selected photo.');
+    const blob = await response.blob();
+    data.append('file', blob, asset.fileName ?? 'soil-photo.jpg');
   } else {
     data.append('file', {
       uri: asset.uri,

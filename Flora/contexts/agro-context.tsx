@@ -17,7 +17,8 @@ export type Post = {
   text: string;
   tag: string;
   likes: number;
-  liked?: boolean;
+  vote?: -1 | 0 | 1;
+  title?: string;
   comments: string[];
   videoUri?: string;
 };
@@ -79,8 +80,8 @@ export const photos = {
 };
 export const avatar = (id: number) => `https://i.pravatar.cc/100?img=${id}`;
 const initialPosts: Post[] = [
-  { id: "p1", name: "Samuel Oduya", handle: "Kakamega · 35m ago", avatar: 12, image: photos.seeds, text: "My maize leaves have yellow stripes — could this be Maize Streak Virus? The symptoms appeared 3 days ago after heavy rain.", tag: "Crop Issues", likes: 24, comments: [] },
-  { id: "p2", name: "Agnes Mutua", handle: "Machakos · 2h ago", avatar: 47, text: "My goat has been off-feed for 2 days, slightly bloated on left side. Has anyone experienced this? Looking for a local vet.", tag: "Animal Health", likes: 8, comments: [] },
+  { id: "p1", name: "Samuel Oduya", handle: "Kakamega · 35m ago", avatar: 12, image: photos.maize, title: "What is causing yellow stripes on my maize?", text: "My maize leaves have yellow stripes — could this be Maize Streak Virus? The symptoms appeared 3 days ago after heavy rain.", tag: "Crop Issues", likes: 24, comments: [] },
+  { id: "p2", name: "Agnes Mutua", handle: "Machakos · 2h ago", avatar: 47, title: "A goat has stopped eating", text: "My goat has been off-feed for 2 days, slightly bloated on left side. Has anyone experienced this? Looking for a local vet.", tag: "Animal Health", likes: 8, comments: [] },
 ];
 const initialProducts: Product[] = [
   { id: "1", name: "Fresh Tomatoes", seller: "John Mwangi · Nakuru", price: 80, category: "Vegetables", photo: require("@/assets/images/agro/marketplace-tomatoes.webp"), badge: "Vegetables" },

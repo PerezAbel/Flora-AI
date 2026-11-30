@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Image, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router } from "expo-router";
-import { Button, Card, Field, Icon, IconButton, Label, Page, Text, s, type IconName } from "@/components/agro/ui";
+import { Button, Card, Field, Icon, Label, Page, Text, s, type IconName } from "@/components/agro/ui";
 import { imageSource, useAgro } from "@/contexts/agro-context";
 import { useTheme } from "@/contexts/theme-context";
 
@@ -61,13 +61,9 @@ export default function CheckoutScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: colors.bg }]}>
+    <SafeAreaView edges={['bottom']} style={[styles.screen, { backgroundColor: colors.bg }]}>
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
         <Page>
-          <View style={s.row}>
-            <IconButton name="arrow-back" label="Back to shop" onPress={backToShop} />
-            <Text style={s.title}>Checkout</Text>
-          </View>
           {receipt ? (
             <Card>
               <Icon name="checkmark-circle-outline" size={52} />

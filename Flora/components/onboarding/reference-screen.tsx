@@ -7,7 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 // The supplied designs use a 414 × 896 canvas. Scale the artwork and native
 // controls together so they stay aligned on phones and narrower web windows.
-export function ReferenceScreen({ source, children }: PropsWithChildren<{ source: ImageSource }>) {
+export function ReferenceScreen({ source, children, belowHeader }: PropsWithChildren<{ source: ImageSource; belowHeader?: boolean }>) {
   const [width, setWidth] = useState(414);
   useFonts({
     Poppins: require('@expo-google-fonts/poppins/400Regular/Poppins_400Regular.ttf'),
@@ -17,10 +17,10 @@ export function ReferenceScreen({ source, children }: PropsWithChildren<{ source
   const scale = canvasWidth / 414;
 
   return (
-    <SafeAreaView style={styles.screen} onLayout={({ nativeEvent }) => {
+    <SafeAreaView edges={belowHeader ? ['left', 'right', 'bottom'] : undefined} style={styles.screen} onLayout={({ nativeEvent }) => {
       if (nativeEvent.layout.width > 0) setWidth(nativeEvent.layout.width);
     }}>
-      <StatusBar style="light" />
+      {!belowHeader && <StatusBar style="light" />}
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView
           contentContainerStyle={styles.scroll}

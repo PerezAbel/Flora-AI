@@ -10,6 +10,7 @@ import {
   Text as NativeText,
   type TextProps,
   TextInput,
+  type TextInputProps,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -82,11 +83,11 @@ export function Icon({
   if (!hydrated) return <View style={{ width: size, height: size }} />;
   return <Ionicons name={name} size={size} color={color ?? colors.mint} accessible={false} />;
 }
-export function Page({ children }: PropsWithChildren) {
+export function Page({ children, backgroundColor }: PropsWithChildren<{ backgroundColor?: string }>) {
   const { colors } = useTheme();
   return (
     <ScrollView
-      style={[s.screen, { backgroundColor: colors.bg }]}
+      style={[s.screen, { backgroundColor: backgroundColor ?? colors.bg }]}
       contentContainerStyle={s.page}
       showsVerticalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
@@ -127,12 +128,14 @@ export function Pill({
 }
 export function Button({
   title,
+  accessibilityLabel,
   onPress,
   icon,
   secondary,
   disabled,
 }: {
   title: string;
+  accessibilityLabel?: string;
   onPress: () => void;
   icon?: IconName;
   secondary?: boolean;
@@ -142,7 +145,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={title}
+      accessibilityLabel={accessibilityLabel ?? title}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -186,6 +189,9 @@ export function Field({
   placeholder,
   multiline,
   numeric,
+  keyboardType,
+  secureTextEntry,
+  autoCapitalize,
 }: {
   label: string;
   value: string;
@@ -193,6 +199,9 @@ export function Field({
   placeholder?: string;
   multiline?: boolean;
   numeric?: boolean;
+  keyboardType?: TextInputProps["keyboardType"];
+  secureTextEntry?: boolean;
+  autoCapitalize?: TextInputProps["autoCapitalize"];
 }) {
   const { colors } = useTheme();
   return (
@@ -205,7 +214,9 @@ export function Field({
         placeholder={placeholder}
         placeholderTextColor={colors.muted}
         multiline={multiline}
-        keyboardType={numeric ? "decimal-pad" : "default"}
+        keyboardType={keyboardType ?? (numeric ? "decimal-pad" : "default")}
+        secureTextEntry={secureTextEntry}
+        autoCapitalize={autoCapitalize}
         style={[
           s.input,
           { backgroundColor: colors.card, borderColor: colors.line, color: colors.text },

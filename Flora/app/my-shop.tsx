@@ -1,4 +1,5 @@
-import { Button, C, Card, Field, Icon, Label, Page, Pill, Sheet, Text, s } from "@/components/agro/ui";
+import { AccountPage } from "@/components/agro/account-page";
+import { Button, C, Card, Field, Icon, Label, Pill, Sheet, Text, s } from "@/components/agro/ui";
 import { imageSource, photos, productCategories, useAgro } from "@/contexts/agro-context";
 import { useTheme } from "@/contexts/theme-context";
 import * as ImagePicker from "expo-image-picker";
@@ -80,7 +81,7 @@ export default function MyShopScreen() {
   );
 
   return (
-    <Page>
+    <AccountPage>
       <Card>
         <Label>FARMER DASHBOARD</Label>
         <Text style={s.title}>{profile.name}&apos;s Shop</Text>
@@ -221,7 +222,7 @@ export default function MyShopScreen() {
         {!!formError && <Text accessibilityRole="alert" style={s.small}>{formError}</Text>}
         <Button title="Save listing" icon="add" onPress={save} />
       </Sheet>
-    </Page>
+    </AccountPage>
   );
 }
 

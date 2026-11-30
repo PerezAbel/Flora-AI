@@ -1,8 +1,8 @@
 import { useAgentData } from '@/contexts/agent-data-context';
 import { Ionicons } from '@expo/vector-icons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useLanguage } from '@/contexts/language-context';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 export default function AlertDetailsScreen() {
   const { tr } = useLanguage();
@@ -13,12 +13,6 @@ export default function AlertDetailsScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.content} style={styles.screen}>
-      <View style={styles.headerRow}>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons color="#0F172A" name="chevron-back" size={20} />
-        </Pressable>
-        <Text style={styles.title}>{tr('Alert Details')}</Text>
-      </View>
 
       <View style={styles.card}>
         <View style={styles.titleRow}>
@@ -38,7 +32,7 @@ export default function AlertDetailsScreen() {
         <Text style={styles.row}>{tr('Model Confidence: ')}{item.confidence}</Text>
         <View style={styles.timeRow}>
           <Ionicons color="#64748B" name="time-outline" size={14} />
-          <Text style={styles.timeText}>{tr('Detected: ')}{tr(item.detectedAt)}</Text>
+          <Text style={styles.timeText}>{tr('Detected: ')}{tr(item.time)}</Text>
         </View>
       </View>
 
@@ -60,24 +54,6 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 30,
     rowGap: 10,
-  },
-  title: {
-    color: '#0F172A',
-    fontSize: 28,
-    fontWeight: '800',
-  },
-  headerRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    marginBottom: 4,
-  },
-  backButton: {
-    alignItems: 'center',
-    borderRadius: 999,
-    height: 28,
-    justifyContent: 'center',
-    marginRight: 6,
-    width: 28,
   },
   card: {
     backgroundColor: '#FFFFFF',

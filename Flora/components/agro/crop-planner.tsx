@@ -1,13 +1,13 @@
 import { Button, Card, Icon, Label, Pill, Text, s } from '@/components/agro/ui';
-import { useAgro } from "@/contexts/agro-context";
-import { router } from "expo-router";
+import { imageSource, photos, useAgro } from "@/contexts/agro-context";
 import { useTheme } from '@/contexts/theme-context';
 import {
   crops, emptyBudget, emptySoil, getFarms, getPlan, readSoilReport, sampleSoil,
   soilChoices, stages, type Farm, type Plan, type Soil,
 } from '@/services/farm-planner';
+import type { SavedFarm } from '@/services/saved-farms';
 import { useEffect, useState, type PropsWithChildren } from 'react';
-import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Image, ImageBackground, Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
 
 function Field({ title, value, onChange, numeric, placeholder, multiline }: {
   title: string; value: string; onChange: (value: string) => void;
@@ -134,16 +134,25 @@ function PlanResults({ plan }: { plan: Plan }) {
   </>;
 }
 
-export default function CropPlanner() {
+export default function CropPlanner({ selectedFarm, scanId }: {
+  selectedFarm?: SavedFarm;
+  scanId?: string;
+}) {
   const { colors } = useTheme();
-  const [mode, setMode] = useState('sample');
-  const [panel, setPanel] = useState('results');
+  const initialLatitude = selectedFarm?.latitude;
+  const initialLongitude = selectedFarm?.longitude;
+  const hasFarmCoordinates = initialLatitude != null && initialLongitude != null;
+  const [mode, setMode] = useState(hasFarmCoordinates ? 'live' : 'sample');
+  const { soilScans } = useAgro();
+  const initialScan = soilScans.find(scan => scan.id === scanId);
+  const [panel, setPanel] = useState(initialScan ? 'edit' : 'results');
   const [farms, setFarms] = useState<Farm[]>([]);
   const [farm, setFarm] = useState('');
-  const [location, setLocation] = useState({ latitude: '', longitude: '', elevation: '' });
-  const [soil, setSoil] = useState<Soil>(sampleSoil);
-  const [scanReadingsApplied, setScanReadingsApplied] = useState(false);
-  const { soilScans } = useAgro();
+  const [location, setLocation] = useState({
+    latitude: initialLatitude?.toString() ?? '', longitude: initialLongitude?.toString() ?? '', elevation: '',
+  });
+  const [soil, setSoil] = useState<Soil>(initialScan ? { ...emptySoil, ...initialScan.readings } : hasFarmCoordinates ? emptySoil : sampleSoil);
+  const [scanReadingsApplied, setScanReadingsApplied] = useState(!!initialScan);
   const [report, setReport] = useState('');
   const [crop, setCrop] = useState('maize');
   const [variety, setVariety] = useState('standard');
@@ -163,11 +172,22 @@ export default function CropPlanner() {
 
   useEffect(() => {
     let active = true;
-    getPlan({ mode: 'sample' }).then(result => { if (active) setPlan(result); })
+    const initialRequest = hasFarmCoordinates
+      ? { mode: 'live', latitude: initialLatitude, longitude: initialLongitude }
+      : { mode: 'sample' };
+    getPlan(initialRequest).then(result => { if (active) setPlan(result); })
       .catch(err => { if (active) setError(err.message); })
       .finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
-  }, []);
+  }, [hasFarmCoordinates, initialLatitude, initialLongitude]);
+
+  useEffect(() => {
+    if (mode !== 'live') return;
+    let active = true;
+    getFarms().then(records => { if (active) setFarms(records); })
+      .catch(() => { if (active) setFarms([]); });
+    return () => { active = false; };
+  }, [mode]);
 
   function selectMode(value: string) {
     if (busy || value === mode) return;
@@ -176,7 +196,6 @@ export default function CropPlanner() {
     if (!scanReadingsApplied) setSoil(value === 'sample' ? sampleSoil : emptySoil);
     setStatus('');
     setError('');
-    if (value === 'live') getFarms().then(setFarms).catch(() => { setFarm(''); setFarms([]); });
   }
 
   function selectCrop(value: string) {
@@ -217,15 +236,20 @@ export default function CropPlanner() {
     } finally { setBusy(false); }
   }
 
+  const forecastSummary = plan?.daily.length
+    ? [unit(plan.current.temperature, ' °C'), unit(plan.current.chance, '% rain chance')].join(' · ')
+    : 'Weather, planting windows and harvest planning';
+
   return <>
-    <Card>
-      <Icon name="partly-sunny-outline" size={30} />
-      <Text accessibilityRole="header" style={styles.title}>Weather & Crop Planner</Text>
-      <Text style={s.small}>Read a soil report, compare crops and plan planting through harvest.</Text>
-    </Card>
+    <ImageBackground source={imageSource(photos.farm)} style={styles.forecastCard} imageStyle={styles.forecastImage}>
+      <View style={styles.forecastShade}>
+        <Text accessibilityRole="header" style={styles.forecastTitle}>Weather forecast</Text>
+        <Text style={styles.forecastText}>{forecastSummary}</Text>
+        {plan && <Text style={styles.forecastText}>{plan.sample ? 'Sample forecast · Nairobi area' : plan.farm || 'Location forecast'}</Text>}
+      </View>
+    </ImageBackground>
     <Section title="Soil scans">
-      <Button title="Scan soil" icon="scan-outline" secondary onPress={() => router.push('/soil-scan')} />
-      {!soilScans.length && <Text style={s.small}>Saved soil photos and measured readings will appear here.</Text>}
+      {!soilScans.length && <Text style={s.small}>Choose Soil in Flora AI to save a scan here.</Text>}
       {soilScans.map(scan => (
         <View key={scan.id} style={styles.scan}>
           <View style={s.row}>
@@ -240,7 +264,7 @@ export default function CropPlanner() {
               ].filter(Boolean).join(' · ') || 'Photo observations'}</Text>
             </View>
           </View>
-          {!!Object.keys(scan.readings).length && <Button title="Use measured readings" secondary disabled={busy} onPress={() => {
+          {!!Object.keys(scan.readings).length && <Button title="Use measured readings" secondary onPress={() => {
             setSoil({ ...emptySoil, ...scan.readings });
             setScanReadingsApplied(true);
             setError('');
@@ -250,10 +274,13 @@ export default function CropPlanner() {
         </View>
       ))}
     </Section>
-    <View style={styles.row}>
-      <Pill text="Results" active={panel === 'results'} onPress={() => setPanel('results')} />
-      <Pill text="Edit farm plan" active={panel === 'edit'} onPress={() => setPanel('edit')} />
-    </View>
+    <View style={styles.planDetails}>
+      <Button
+        title={panel === 'edit' ? 'Back to forecast' : 'Edit farm plan'}
+        icon={panel === 'edit' ? 'arrow-back' : 'create-outline'}
+        secondary
+        onPress={() => setPanel(panel === 'edit' ? 'results' : 'edit')}
+      />
     {panel === 'edit' && <>
     <Section title="Farm and forecast">
       <Choices title="Data source" selected={mode} values={[[ 'sample', 'Sample farm' ], ['live', 'Live forecast']]} onChange={selectMode} />
@@ -332,13 +359,19 @@ export default function CropPlanner() {
     {panel === 'results' && <>
       {busy && <Text accessibilityLiveRegion="polite">Loading farm plan…</Text>}
       {!!error && !plan && <Text accessibilityLiveRegion="polite" style={{ color: colors.orange }}>{error}</Text>}
-      {plan ? <PlanResults plan={plan} /> : !busy && <Button title="Edit farm plan" onPress={() => setPanel('edit')} />}
+      {plan && <PlanResults plan={plan} />}
     </>}
+    </View>
   </>;
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: 28, fontWeight: '800', marginTop: 8, marginBottom: 4 },
+  forecastCard: { minHeight: 196, borderRadius: 18, overflow: 'hidden', backgroundColor: '#1E3C2A' },
+  forecastImage: { width: '100%', height: '100%' },
+  forecastShade: { flex: 1, gap: 7, padding: 18, justifyContent: 'center', backgroundColor: 'rgba(7, 26, 16, 0.63)' },
+  forecastTitle: { color: '#FFFFFF', fontSize: 26, fontWeight: '800' },
+  forecastText: { color: '#E6F4E8', fontSize: 14 },
+  planDetails: { gap: 18 },
   heading: { fontSize: 17, fontWeight: '700', flexShrink: 1 },
   content: { gap: 10, marginTop: 10 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

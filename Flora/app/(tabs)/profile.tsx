@@ -1,3 +1,4 @@
+import { AccountPage } from "@/components/agro/account-page";
 import { clearSession } from '@/services/api';
 import { ProfileSettings } from "@/components/agro/profile-settings";
 import { Text } from "@/components/agro/ui";
@@ -18,7 +19,6 @@ import {
   Card,
   Field,
   Icon,
-  Page,
   Sheet,
   s,
   type IconName,
@@ -42,7 +42,7 @@ export default function ProfileTab() {
     { title: "Help & Support", icon: "help-buoy" },
   ];
   return (
-    <Page>
+    <AccountPage>
       <View style={{ flexDirection: "row", 
         alignItems: "center", 
         gap: 12, 
@@ -191,7 +191,7 @@ export default function ProfileTab() {
           </>
         )}
       </Sheet>
-    </Page>
+    </AccountPage>
   );
 }
 const styles = StyleSheet.create({

@@ -1,5 +1,4 @@
 import { useLanguage } from '@/contexts/language-context';
-import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -10,12 +9,6 @@ export default function LiveMonitoringScreen() {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.headerRow}>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons color="#EAF2FF" name="chevron-back" size={20} />
-        </Pressable>
-        <Text style={styles.title}>{tr('Live Agent Monitoring')}</Text>
-      </View>
 
       <View style={styles.liveView}>
         <View style={styles.liveBadge}>
@@ -43,9 +36,6 @@ export default function LiveMonitoringScreen() {
 
 const styles = StyleSheet.create({
   screen: { backgroundColor: '#010B24', flex: 1, paddingHorizontal: 16, paddingTop: 56 },
-  headerRow: { alignItems: 'center', flexDirection: 'row', marginBottom: 18 },
-  backButton: { alignItems: 'center', height: 28, justifyContent: 'center', marginRight: 6, width: 28 },
-  title: { color: '#EAF2FF', fontSize: 24, fontWeight: '800' },
   liveView: {
     backgroundColor: '#112C5D',
     borderColor: '#2E5AA8',

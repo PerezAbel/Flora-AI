@@ -1,6 +1,18 @@
-import { createContext, ReactNode, useContext, useMemo, useState } from 'react';
+import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 
-type Language = 'en' | 'sw';
+import * as FileSystem from 'expo-file-system/legacy';
+import { Platform } from 'react-native';
+
+export const languageOptions = [
+  { code: 'en', label: 'English', flag: '🇬🇧' },
+  { code: 'sw', label: 'Kiswahili', flag: '🇹🇿' },
+  { code: 'fr', label: 'Français', flag: '🇫🇷' },
+  { code: 'es', label: 'Español', flag: '🇪🇸' },
+  { code: 'pt', label: 'Português', flag: '🇵🇹' },
+] as const;
+type Language = (typeof languageOptions)[number]['code'];
+const storageKey = 'flora-display-language';
+const preferencePath = `${FileSystem.documentDirectory}${storageKey}.txt`;
 
 type LanguageContextValue = {
   language: Language;
@@ -9,19 +21,11 @@ type LanguageContextValue = {
 };
 
 const sw: Record<string, string> = {
-  Home: 'Nyumbani',
-  Dashboard: 'Dashibodi',
-  Alerts: 'Tahadhari',
-  Profile: 'Wasifu',
   'Farmer Profile': 'Wasifu wa Mkulima',
   'App Version 1.0.0': 'Toleo la Programu 1.0.0',
   'Farm Profile': 'Wasifu wa Shamba',
-  'Field Zones': 'Kanda za Shamba',
   'Crop Monitoring Schedule': 'Ratiba ya Ufuatiliaji wa Mazao',
   'Disease Alert Preferences': 'Mipangilio ya Tahadhari za Magonjwa',
-  'Weather Units': 'Vipimo vya Hali ya Hewa',
-  'Scan History': 'Historia ya Uchanganuzi',
-  'Data Sync': 'Usawazishaji wa Data',
   'Privacy and Data': 'Faragha na Data',
   'Farmer Help and Support': 'Msaada kwa Mkulima',
   Logout: 'Toka',
@@ -35,108 +39,52 @@ const sw: Record<string, string> = {
   'Leaf Rust risk rose to Medium': 'Hatari ya kutu ya majani imepanda hadi Kati',
   'Rainfall alert: heavy rain expected tomorrow': 'Tahadhari ya mvua: mvua kubwa inatarajiwa kesho',
   'Hi William!': 'Habari William!',
-  'How can I help you today?': 'Ninawezaje kukusaidia leo?',
-  'Ask anything...': 'Uliza chochote...',
   'Quick Actions': 'Vitendo vya Haraka',
-  Scanning: 'Kuchanganua',
   'Scan crop or animal for early warning signs': 'Changanua zao au mnyama kwa dalili za mapema',
-  'Upload Snapshot': 'Pakia Picha',
   'Upload photo for disease analysis': 'Pakia picha kwa uchambuzi wa ugonjwa',
   'Live Agent Monitoring': 'Ufuatiliaji wa Moja kwa Moja',
   'Other possibilities': 'Uwezekano mwingine',
   'Track active field checks in real-time': 'Fuatilia ukaguzi wa shamba kwa wakati halisi',
-  'Overall Risk Level': 'Kiwango cha Hatari kwa Ujumla',
-  Medium: 'Kati',
   'Last updated: Today': 'Imesasishwa mwisho: Leo',
-  'Recent Alerts': 'Tahadhari za Hivi Karibuni',
   'View Details': 'Tazama Maelezo',
-  'Alert Details': 'Maelezo ya Tahadhari',
-  'Scan Information': 'Taarifa za Uchanganuzi',
-  'Recommended Action': 'Hatua Inayopendekezwa',
-  'Detected: ': 'Iligunduliwa: ',
-  'Next check: ': 'Ukaguzi unaofuata: ',
   'Crop Disease Analysis': 'Uchambuzi wa Magonjwa ya Mazao',
   'Animal Health Analysis': 'Uchambuzi wa Afya ya Mifugo',
-  Crop: 'Mazao',
-  Animal: 'Mifugo',
   'Check View Scan History': 'Angalia Historia ya Uchanganuzi',
   'Farmer Actions': 'Hatua za Mkulima',
   'Choose Language': 'Chagua Lugha',
   'Select your preferred app language. Changes apply immediately.':
     'Chagua lugha unayopendelea. Mabadiliko yataonekana mara moja.',
-  English: 'Kiingereza',
-  Swahili: 'Kiswahili',
-  Selected: 'Imechaguliwa',
   'Welcome back': 'Karibu tena',
-  Email: 'Barua pepe',
-  Password: 'Nenosiri',
   'Log In': 'Ingia',
-  'Need an account? Sign Up': 'Unahitaji akaunti? Jisajili',
   'Create account': 'Fungua akaunti',
   'Full name': 'Jina kamili',
   'Sign Up': 'Jisajili',
-  'Already registered? Log In': 'Umeshajisajili? Ingia',
-  'Your Reliable AI Farm Assistant': 'Msaidizi wako wa kuaminika wa shamba wa AI',
   'Get started with me': 'Anza nami',
   "Don't have an account yet?": 'Huna akaunti bado?',
   'No chat history yet for this agent.': 'Bado hakuna historia ya mazungumzo kwa wakala huyu.',
   'Chat not found. Start from Home to create a new conversation.':
     'Mazungumzo hayajapatikana. Anza kutoka Nyumbani kuunda mazungumzo mapya.',
   'Welcome to Flora AI': 'Karibu Flora AI',
-  'Use the top-left selector to switch between Crop Agent and Animal Agent.':
-    'Tumia kichaguzi cha juu kushoto kubadili kati ya Wakala wa Mazao na Wakala wa Mifugo.',
-  'Use Quick Actions': 'Tumia Vitendo vya Haraka',
   'Tap the plus button in the input area to scan, upload snapshots, or start live monitoring.':
     'Gusa kitufe cha kuongeza kwenye sehemu ya kuandika ili kuchanganua, kupakia picha, au kuanza ufuatiliaji wa moja kwa moja.',
   'Check Dashboard': 'Angalia Dashibodi',
-  'Open Dashboard to view crop and animal analytics, risk levels, and recommended actions.':
-    'Fungua Dashibodi kuona uchambuzi wa mazao na mifugo, viwango vya hatari, na hatua zinazopendekezwa.',
   'Review Alerts': 'Kagua Tahadhari',
-  'Go to Alerts to track current risks and tap View Details for scan-based recommendations.':
-    'Nenda Tahadhari kufuatilia hatari za sasa na gusa Tazama Maelezo kwa mapendekezo ya uchanganuzi.',
   'Manage Profile Settings': 'Dhibiti Mipangilio ya Wasifu',
   'Use Profile to manage farm settings, language, privacy, and support options.':
     'Tumia Wasifu kudhibiti mipangilio ya shamba, lugha, faragha, na chaguo za msaada.',
-  Step: 'Hatua',
-  of: 'ya',
-  Back: 'Nyuma',
-  Skip: 'Ruka',
-  Next: 'Ifuatayo',
-  Done: 'Imekamilika',
-  'Select an image from your device for disease analysis.':
-    'Chagua picha kutoka kwenye kifaa chako kwa uchambuzi wa ugonjwa.',
-  'Choose Image': 'Chagua Picha',
-  'Image ready and synced to analytics': 'Picha iko tayari na imesawazishwa kwenye uchambuzi',
-  'Snapshot uploaded and analyzed. Dashboard and Alerts updated.':
-    'Picha imepakiwa na kuchambuliwa. Dashibodi na Tahadhari zimesasishwa.',
   'Image picker is unavailable in this offline build. Install expo-image-picker to enable device uploads.':
     'Kiteuzi cha picha hakipatikani kwenye toleo hili la nje ya mtandao. Sakinisha expo-image-picker kuwezesha upakiaji kutoka kifaa.',
-  'Media permission denied. Please allow photo access.':
-    'Ruhusa ya media imekataliwa. Tafadhali ruhusu ufikiaji wa picha.',
   'Point camera at crop leaves/stem and keep it steady.':
     'Elekeza kamera kwenye majani/shina la zao na ushike vizuri.',
   'Point camera at the animal and keep it steady for health cues.':
     'Elekeza kamera kwa mnyama na ushike vizuri kwa viashiria vya afya.',
-  'Analyze Current Frame': 'Changanua Fremu ya Sasa',
   'Analyzing': 'Inachambua',
   'Scan complete. Dashboard and Alerts have been updated.':
     'Uchanganuzi umekamilika. Dashibodi na Tahadhari zimesasishwa.',
-  LIVE: 'MOJA KWA MOJA',
-  PAUSED: 'IMESIMAMA',
-  'Monitoring in progress. New analytics are being sent to Dashboard and Alerts.':
-    'Ufuatiliaji unaendelea. Uchambuzi mpya unatumiwa kwenye Dashibodi na Tahadhari.',
-  'Start monitoring to stream live field analysis updates.':
-    'Anza ufuatiliaji ili kupokea masasisho ya moja kwa moja ya uchambuzi wa shamba.',
-  'Updates sent:': 'Masasisho yaliyotumwa:',
   'Stop Monitoring': 'Simamisha Ufuatiliaji',
   'Start Monitoring': 'Anza Ufuatiliaji',
-  'Open Dashboard': 'Fungua Dashibodi',
-  'Open Alerts': 'Fungua Tahadhari',
-  'Latest prediction': 'Utabiri wa mwisho',
-  'Latest model result': 'Matokeo ya hivi punde ya modeli',
   'Analyzing image': 'Inachambua picha',
   'Extracting disease cues, confidence, and guidance...': 'Inatoa vidokezo vya ugonjwa, uaminifu, na mwongozo...',
-  'Run a scan or upload a snapshot to see the latest result here.': 'Fanya uchanganuzi au pakia picha ili kuona matokeo ya hivi punde hapa.',
   'Why': 'Kwa nini',
   'Treatment': 'Matibabu',
   'Prevention': 'Kuzuia',
@@ -170,7 +118,6 @@ const sw: Record<string, string> = {
   'All recent scans and classification results': 'Uchanganuzi na matokeo ya uainishaji ya hivi karibuni',
   'Animal Scan History': 'Historia ya Uchanganuzi wa Mifugo',
   'Crop Scan History': 'Historia ya Uchanganuzi wa Mazao',
-  'Latest model result': 'Matokeo ya hivi punde ya modeli',
   'Model Confidence: ': 'Uhakika wa modeli: ',
   'Scan ID: ': 'Kitambulisho cha uchanganuzi: ',
   'Detected: ': 'Iligunduliwa: ',
@@ -178,15 +125,11 @@ const sw: Record<string, string> = {
   'Recommended Action': 'Hatua Inayopendekezwa',
   'Scan Information': 'Taarifa za Uchanganuzi',
   'Alert Details': 'Maelezo ya Tahadhari',
-  'Recent Alerts': 'Tahadhari za Hivi Karibuni',
   'Overall Risk Level': 'Kiwango cha Hatari kwa Ujumla',
   'How to interpret risk levels': 'Jinsi ya kufasiri viwango vya hatari',
   'How to take high-quality crop photos': 'Jinsi ya kupiga picha za mazao zenye ubora',
   'How to submit disease feedback': 'Jinsi ya kutuma maoni ya ugonjwa',
-  'Response Time': 'Muda wa Majibu',
   'Risk Threshold': 'Kizingiti cha Hatari',
-  'Risk Mapping': 'Uchoraji wa Hatari',
-  'Display Preferences': 'Mapendeleo ya Uonyeshaji',
   'Sync Status': 'Hali ya Usawazishaji',
   'Sync Rules': 'Kanuni za Usawazishaji',
   'Queued photos: 14': 'Picha kwenye foleni: 14',
@@ -207,21 +150,16 @@ const sw: Record<string, string> = {
   'SMS: Enabled': 'SMS: Zimewezeshwa',
   'Email digest: Weekly summary': 'Muhtasari wa barua pepe: Muhtasari wa kila wiki',
   'Critical alerts will still be delivered during quiet hours.': 'Arifa muhimu zitatumwa hata wakati wa saa tulivu.',
-  'Quiet Hours': 'Saa za Utulivu',
   '10:00 PM to 5:30 AM': '4:00 usiku hadi 11:30 asubuhi',
   'Reminder Channels': 'Njia za Vikumbusho',
-  'Alert Channels': 'Njia za Tahadhari',
   'Current trigger: Medium and High risk': 'Kichocheo cha sasa: Hatari ya Kati na Juu',
   'Critical outbreak alerts: Always on': 'Arifa muhimu za mlipuko: Kila wakati',
   'Urgent disease alerts: Within 30 minutes': 'Arifa za haraka za ugonjwa: Ndani ya dakika 30',
   'General support tickets: Within 24 hours': 'Tiketi za msaada wa jumla: Ndani ya saa 24',
   'Response Time': 'Muda wa Majibu',
   'Location sharing for risk maps: Enabled': 'Kushiriki eneo kwa ramani za hatari: Kumewezeshwa',
-  'Risk Mapping': 'Uchoraji wa Hatari',
   'Consent Settings': 'Mipangilio ya Ridhaa',
   'Active Schedules': 'Ratiba Zinazoendelea',
-  'Registered Zones': 'Kanda Zilizorekodiwa',
-  'Primary Crops': 'Mazao Makuu',
   'Zone A1 - Maize - 7.5 acres': 'Kanda A1 - Mahindi - ekari 7.5',
   'Zone A2 - Maize - 10.5 acres': 'Kanda A2 - Mahindi - ekari 10.5',
   'Zone B1 - Tomato - 8 acres': 'Kanda B1 - Nyanya - ekari 8',
@@ -235,7 +173,6 @@ const sw: Record<string, string> = {
   'Total Acreage: 32.5 acres': 'Jumla ya ekari: 32.5',
   'Region: Northern District': 'Mkoa: Wilaya ya Kaskazini',
   'Owner: Sabrina Aryan': 'Mmiliki: Sabrina Aryan',
-  'Profile Status': 'Hali ya Wasifu',
   'Account': 'Akaunti',
   'Profile': 'Wasifu',
   'Profile Status': 'Hali ya Wasifu',
@@ -259,7 +196,6 @@ const sw: Record<string, string> = {
   'Analyze Current Frame': 'Changanua Fremu ya Sasa',
   'Scanning': 'Kuchanganua',
   'Open Quick Actions to scan, upload snapshots, or start live monitoring.': 'Fungua Vitendo vya Haraka kuchanganua, kupakia picha, au kuanza ufuatiliaji wa moja kwa moja.',
-  'Open Dashboard to view crop and animal analytics, risk levels, and recommended actions.': 'Fungua Dashibodi kuona uchambuzi wa mazao na mifugo, viwango vya hatari, na hatua zinazopendekezwa.',
   'Use Quick Actions': 'Tumia Vitendo vya Haraka',
   'Use the top-left selector to switch between Crop Agent and Animal Agent.': 'Tumia kichaguzi cha juu kushoto kubadili kati ya Wakala wa Mazao na Wakala wa Mifugo.',
   'Monitor livestock health notes, environment warnings, and care recommendations.': 'Fuatilia maelezo ya afya ya mifugo, onyo la mazingira, na mapendekezo ya utunzaji.',
@@ -285,12 +221,8 @@ const sw: Record<string, string> = {
   'Start monitoring to stream live field analysis updates.': 'Anza ufuatiliaji ili kupokea masasisho ya moja kwa moja ya uchambuzi wa shamba.',
   'Monitoring in progress. New analytics are being sent to Dashboard and Alerts.': 'Ufuatiliaji unaendelea. Uchambuzi mpya unatumiwa kwenye Dashibodi na Tahadhari.',
   'Updates sent:': 'Masasisho yaliyotumwa:',
-  LIVE: 'MOJA KWA MOJA',
-  PAUSED: 'IMESIMAMA',
   'Next recommended review: In 30 days': 'Mapitio yanayopendekezwa yafuatayo: Ndani ya siku 30',
-  'Latest prediction': 'Utabiri wa mwisho',
   'Step': 'Hatua',
-  of: 'ya',
   'Back': 'Nyuma',
   'Skip': 'Ruka',
   'Next': 'Ifuatayo',
@@ -301,8 +233,6 @@ const sw: Record<string, string> = {
   'Open Dashboard to view crop and animal analytics, risk levels, and recommended actions.': 'Fungua Dashibodi kuona uchambuzi wa mazao na mifugo, viwango vya hatari, na hatua zinazopendekezwa.',
   'Go to Alerts to track current risks and tap View Details for scan-based recommendations.': 'Nenda Tahadhari kufuatilia hatari za sasa na gusa Tazama Maelezo kwa mapendekezo yanayotokana na uchanganuzi.',
   'Run a scan or upload a snapshot to see the latest result here.': 'Fanya uchanganuzi au pakia picha ili kuona matokeo ya hivi punde hapa.',
-  'Latest model result': 'Matokeo ya hivi punde ya modeli',
-  'Latest prediction': 'Utabiri wa mwisho',
   'Latest model result': 'Matokeo ya hivi punde ya modeli',
   'Latest prediction': 'Utabiri wa mwisho',
   'Affected Zone: ': 'Eneo lililoathiriwa: ',
@@ -332,7 +262,6 @@ const sw: Record<string, string> = {
     'Mfano: Hatari ya kutu ya majani ni ya kati. Fanya uchanganuzi tena baada ya saa 48 na tumia kiua-kuvu cha kuzuia.',
   'Sample: Rain is expected tomorrow. Increase disease checks in wet field zones.':
     'Mfano: Mvua inatarajiwa kesho. Ongeza ukaguzi wa magonjwa katika maeneo yenye unyevunyevu.',
-  Selected: 'Imechaguliwa',
   'Severe weather warnings: Enabled': 'Onyo za hali mbaya ya hewa: Zimewezeshwa',
   'Support Contacts': 'Nambari za Msaada',
   'Support Email: help@flora-ai.app': 'Barua pepe ya Msaada: help@flora-ai.app',
@@ -350,10 +279,75 @@ const sw: Record<string, string> = {
   'Selected': 'Imechaguliwa',
 };
 
+const primaryTranslations: Record<string, [string, string, string, string]> = {
+  'Farm Dashboard': ['Dashibodi ya shamba', 'Suivi de la ferme', 'Panel agrícola', 'Painel agrícola'],
+  'Farm Health': ['Afya ya shamba', 'Santé agricole', 'Salud agrícola', 'Saúde agrícola'],
+  'My Farm': ['Shamba langu', 'Ma ferme', 'Mi granja', 'A minha quinta'],
+  'Expert Care': ['Huduma za wataalamu', 'Experts', 'Expertos', 'Especialistas'],
+  Marketplace: ['Soko', 'Marché', 'Mercado', 'Mercado'],
+  Community: ['Jumuiya', 'Communauté', 'Comunidad', 'Comunidade'],
+  Profile: ['Wasifu', 'Profil', 'Perfil', 'Perfil'],
+  'My Vets': ['Madaktari wangu wa mifugo', 'Mes vétérinaires', 'Mis veterinarios', 'Os meus veterinários'],
+  'My Shop': ['Duka langu', 'Ma boutique', 'Mi tienda', 'A minha loja'],
+  Settings: ['Mipangilio', 'Paramètres', 'Ajustes', 'Definições'],
+  Plugins: ['Viunganishi', 'Extensions', 'Complementos', 'Extensões'],
+  Feedback: ['Maoni', 'Commentaires', 'Comentarios', 'Comentários'],
+  Policies: ['Sera', 'Politiques', 'Políticas', 'Políticas'],
+  Help: ['Msaada', 'Aide', 'Ayuda', 'Ajuda'],
+  Account: ['Akaunti', 'Compte', 'Cuenta', 'Conta'],
+  'Account menu': ['Menyu ya akaunti', 'Menu du compte', 'Menú de la cuenta', 'Menu da conta'],
+  Appearance: ['Mwonekano', 'Apparence', 'Apariencia', 'Aparência'],
+  Theme: ['Mandhari', 'Thème', 'Tema', 'Tema'],
+  'Light Mode': ['Mandhari angavu', 'Mode clair', 'Modo claro', 'Modo claro'],
+  'Dark Mode': ['Mandhari meusi', 'Mode sombre', 'Modo oscuro', 'Modo escuro'],
+  'Language & Region': ['Lugha na eneo', 'Langue et région', 'Idioma y región', 'Idioma e região'],
+  'Language Settings': ['Mipangilio ya lugha', 'Paramètres de langue', 'Configuración de idioma', 'Definições de idioma'],
+  'Display Language': ['Lugha ya programu', 'Langue d’affichage', 'Idioma de la aplicación', 'Idioma da aplicação'],
+  'Measurement Units': ['Vipimo', 'Unités de mesure', 'Unidades de medida', 'Unidades de medida'],
+  Metric: ['Metriki', 'Métrique', 'Métrico', 'Métrico'],
+  Imperial: ['Imperiali', 'Impérial', 'Imperial', 'Imperial'],
+  Switch: ['Badilisha', 'Changer', 'Cambiar', 'Alterar'],
+  'Switch measurement units': ['Badilisha vipimo', 'Changer les unités', 'Cambiar las unidades', 'Alterar as unidades'],
+  Notifications: ['Arifa', 'Notifications', 'Notificaciones', 'Notificações'],
+  'Disease Alerts': ['Tahadhari za magonjwa', 'Alertes de maladie', 'Alertas de enfermedades', 'Alertas de doenças'],
+  'Crop and animal health warnings': ['Tahadhari za afya ya mazao na mifugo', 'Alertes sanitaires pour les cultures et les animaux', 'Avisos de salud de cultivos y animales', 'Avisos de saúde das culturas e dos animais'],
+  'Vet Reminders': ['Vikumbusho vya mifugo', 'Rappels vétérinaires', 'Recordatorios veterinarios', 'Lembretes veterinários'],
+  'Vaccination and appointment reminders': ['Vikumbusho vya chanjo na miadi', 'Rappels de vaccination et de rendez-vous', 'Recordatorios de vacunación y citas', 'Lembretes de vacinação e consultas'],
+  'Market Updates': ['Taarifa za soko', 'Actualités du marché', 'Novedades del mercado', 'Novidades do mercado'],
+  'New buyers and price alerts': ['Wanunuzi wapya na tahadhari za bei', 'Nouveaux acheteurs et alertes de prix', 'Nuevos compradores y alertas de precios', 'Novos compradores e alertas de preços'],
+  'Community Replies': ['Majibu ya jumuiya', 'Réponses de la communauté', 'Respuestas de la comunidad', 'Respostas da comunidade'],
+  'Responses to your posts': ['Majibu kwa machapisho yako', 'Réponses à vos publications', 'Respuestas a tus publicaciones', 'Respostas às suas publicações'],
+};
+const translationIndex = { sw: 0, fr: 1, es: 2, pt: 3 } as const;
+
+async function readLanguage() {
+  if (Platform.OS === 'web') return localStorage.getItem(storageKey);
+  return FileSystem.readAsStringAsync(preferencePath);
+}
+
+async function rememberLanguage(language: Language) {
+  if (Platform.OS === 'web') localStorage.setItem(storageKey, language);
+  else await FileSystem.writeAsStringAsync(preferencePath, language);
+}
+
 const LanguageContext = createContext<LanguageContextValue | undefined>(undefined);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [language, setLanguage] = useState<Language>('en');
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void readLanguage().then(saved => {
+      const match = languageOptions.find(item => item.code === saved);
+      if (active && match) setLanguage(match.code);
+    }).catch(() => {}).finally(() => { if (active) setLoaded(true); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (loaded) void rememberLanguage(language).catch(() => {});
+  }, [language, loaded]);
 
   const value = useMemo<LanguageContextValue>(
     () => ({
@@ -361,7 +355,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
       setLanguage,
       tr: (text: string) => {
         if (language === 'en') return text;
-        return sw[text] ?? text;
+        return primaryTranslations[text]?.[translationIndex[language]] ?? (language === 'sw' ? sw[text] : undefined) ?? text;
       },
     }),
     [language]

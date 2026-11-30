@@ -9,9 +9,8 @@ export default function ChatHistoryScreen() {
   const { sessions } = useChatHistory();
   const { colors } = useTheme();
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }}>
+    <SafeAreaView edges={['bottom']} style={{ flex: 1, backgroundColor: colors.bg }}>
       <Page>
-        <Text style={s.title}>Chat History</Text>
         <Text style={s.small}>Conversations saved during this app session.</Text>
         {!sessions.length && <Card><Text style={s.text}>No chats yet. Send your symptoms from Farm AI to start.</Text></Card>}
         {sessions.map((session) => (

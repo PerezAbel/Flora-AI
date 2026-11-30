@@ -12,7 +12,7 @@ export default function SignupPage() {
   const [birthDate, setBirthDate] = useState('');
 
   return (
-    <ReferenceScreen source={require('@/assets/images/3.png')}>
+    <ReferenceScreen belowHeader source={require('@/assets/images/3.png')}>
       <View accessible accessibilityRole="header" accessibilityLabel={tr('Create new Account')} style={styles.heading} />
       <Pressable accessibilityRole="link" accessibilityLabel={tr('Already registered? Log in here.')} onPress={() => router.push('/login')} style={styles.loginLink} />
       <View style={styles.card}>

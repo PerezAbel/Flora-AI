@@ -1,5 +1,4 @@
 import { useLanguage } from '@/contexts/language-context';
-import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -18,12 +17,6 @@ export default function ScanningScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.screen}>
-      <View style={styles.headerRow}>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons color="#EAF2FF" name="chevron-back" size={20} />
-        </Pressable>
-        <Text style={styles.title}>{tr('Scanning')}</Text>
-      </View>
 
       <View style={styles.scanFrame}>
         <View style={styles.corner} />
@@ -49,9 +42,6 @@ export default function ScanningScreen() {
 
 const styles = StyleSheet.create({
   screen: { alignItems: 'center', backgroundColor: '#010B24', flexGrow: 1, paddingBottom: 30, paddingHorizontal: 16, paddingTop: 56 },
-  headerRow: { alignItems: 'center', flexDirection: 'row', marginBottom: 18, width: '100%' },
-  backButton: { alignItems: 'center', height: 28, justifyContent: 'center', marginRight: 6, width: 28 },
-  title: { color: '#EAF2FF', fontSize: 26, fontWeight: '800' },
   scanFrame: {
     borderColor: '#2E5AA8',
     borderRadius: 16,

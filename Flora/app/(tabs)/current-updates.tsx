@@ -60,7 +60,7 @@ export default function AlertsTab() {
         <Card key={item.id}>
           <Text style={s.sectionTitle}>{item.title}</Text>
           <Text style={s.text}>{item.body}</Text>
-          <Button title="Open Crop Planner" secondary onPress={() => router.navigate({ pathname: "/dashboard", params: { section: "planner" } })} />
+          <Button title="Open Crop Planner" secondary onPress={() => router.navigate("/farm-forecast")} />
         </Card>
       ))}
       {filter === "Weather" && !weather.length && <Text style={s.small}>{weatherStatus || "No saved weather advisories yet."}</Text>}

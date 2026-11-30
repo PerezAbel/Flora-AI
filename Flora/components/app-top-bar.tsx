@@ -1,3 +1,4 @@
+import { useLanguage } from "@/contexts/language-context";
 import { Icon, type IconName } from '@/components/agro/ui';
 import { FloraLogo } from '@/components/flora-logo';
 import { avatar, imageSource } from '@/contexts/agro-context';
@@ -18,7 +19,8 @@ const navigation: { label: string; route: Href; icon: IconName }[] = [
   { label: 'Help', route: '/farmer-help-support', icon: 'help-circle-outline' },
 ];
 
-export default function AppTopBar({ dark = false, title = 'Flora AI' }: { dark?: boolean; title?: string }) {
+export default function AppTopBar({ dark = false, title = 'Flora AI', onBack }: { dark?: boolean; title?: string; onBack?: () => void }) {
+  const { tr } = useLanguage();
   const { colors } = useTheme();
   const [open, setOpen] = useState(false);
   const foreground = dark ? '#C4F9D3' : colors.text;
@@ -29,6 +31,10 @@ export default function AppTopBar({ dark = false, title = 'Flora AI' }: { dark?:
 
   return (
     <View style={styles.bar}>
+      {onBack && <Pressable accessibilityRole="button" accessibilityLabel={tr('Back')} onPress={onBack}
+        style={({ pressed }) => [styles.button, styles.returnButton, { backgroundColor: pressed ? colors.mint : colors.raised }]}>
+        {({ pressed }) => <Icon name="return-up-back-outline" color={pressed ? colors.bg : foreground} size={22} />}
+      </Pressable>}
       <View style={styles.button} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <FloraLogo height={34} />
       </View>
@@ -38,7 +44,7 @@ export default function AppTopBar({ dark = false, title = 'Flora AI' }: { dark?:
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Account menu"
+        accessibilityLabel={tr("Account menu")}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(true)}
         style={styles.button}
@@ -61,12 +67,12 @@ export default function AppTopBar({ dark = false, title = 'Flora AI' }: { dark?:
                 <Pressable
                   key={item.label}
                   accessibilityRole="button"
-                  accessibilityLabel={item.label}
+                  accessibilityLabel={tr(item.label)}
                   onPress={() => { closeMenu(); router.navigate(item.route); }}
                   style={({ pressed }) => [styles.link, pressed && { backgroundColor: colors.raised }]}
                 >
                   <Icon name={item.icon} size={21} />
-                  <Text style={[styles.linkText, { color: colors.text }]}>{item.label}</Text>
+                  <Text style={[styles.linkText, { color: colors.text }]}>{tr(item.label)}</Text>
                   <Icon name="chevron-forward" size={16} color={colors.muted} />
                 </Pressable>
               ))}
@@ -80,6 +86,7 @@ export default function AppTopBar({ dark = false, title = 'Flora AI' }: { dark?:
 
 const styles = StyleSheet.create({
   avatar: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.5 },
+  returnButton: { borderRadius: 15, marginRight: 3 },
   title: { flex: 1, fontSize: 19, fontWeight: '700', marginHorizontal: 8 },
   bar: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
   button: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },

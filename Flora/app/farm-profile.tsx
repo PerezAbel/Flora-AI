@@ -1,18 +1,10 @@
-import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import { useLanguage } from '@/contexts/language-context';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 export default function FarmProfileScreen() {
   const { tr } = useLanguage();
   return (
     <ScrollView contentContainerStyle={styles.content} style={styles.screen}>
-      <View style={styles.headerRow}>
-        <Pressable onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons color="#0F172A" name="chevron-back" size={20} />
-        </Pressable>
-        <Text style={styles.title}>{tr('Farm Profile')}</Text>
-      </View>
 
       <View style={styles.card}>
         <Text style={styles.section}>{tr('Farm Details')}</Text>
@@ -41,9 +33,6 @@ export default function FarmProfileScreen() {
 const styles = StyleSheet.create({
   screen: { backgroundColor: '#F3F4F6', flex: 1 },
   content: { padding: 16, paddingBottom: 30 },
-  title: { color: '#0F172A', fontSize: 28, fontWeight: '800', marginBottom: 12 },
-  headerRow: { alignItems: 'center', flexDirection: 'row', marginBottom: 12 },
-  backButton: { alignItems: 'center', height: 28, justifyContent: 'center', marginRight: 6, width: 28 },
   card: {
     backgroundColor: '#FFFFFF',
     borderColor: '#E5E7EB',
