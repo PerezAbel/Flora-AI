@@ -25,9 +25,8 @@ function Header({ title }: { title: string }) {
   );
 }
 const sections: { name: string; title: string; detail: string; icon?: IconName }[] = [
-  { name: "home", title: "Flora AI", detail: "AI scanner for crops, livestock, weeds and pests" },
-  { name: "dashboard", title: "Farm Dashboard", detail: "Manage, diagnose, protect and grow", icon: "grid-outline" },
-  { name: "soil-intelligence", title: "Crop Planner", detail: "Soil, weather, planting and harvest", icon: "leaf-outline" },
+  { name: "home", title: "Flora AI", detail: "AI scanner for crops, livestock and soil" },
+  { name: "dashboard", title: "Farm Dashboard", detail: "Weather, crops, soil scans and farm overview", icon: "grid-outline" },
   { name: "farm-health", title: "Farm Health", detail: "Treatment and follow-ups", icon: "heart-outline" },
   { name: "my-farm", title: "My Farm", detail: "Field and animal records", icon: "trail-sign-outline" },
   { name: "nearby-care", title: "Expert Care", detail: "Agronomists and veterinarians", icon: "medkit-outline" },

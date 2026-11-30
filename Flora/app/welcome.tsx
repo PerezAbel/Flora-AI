@@ -23,7 +23,7 @@ export default function LandingPage() {
       <Pressable accessibilityRole="button" accessibilityLabel={tr('Sign in with email')} onPress={() => router.push('/login')} style={styles.email} />
       <Pressable accessibilityRole="button" accessibilityLabel={tr('Sign in with phone')} onPress={() => router.push({ pathname: '/login', params: { method: 'phone' } })} style={styles.phone} />
       <Pressable accessibilityRole="link" accessibilityLabel={tr('Sign up now')} onPress={() => router.push('/signup')} style={({ pressed }) => [styles.signup, pressed && styles.pressed]} />
-      <Pressable accessibilityRole="link" onPress={() => router.push('/(tabs)/soil-intelligence')} style={styles.demo}>
+      <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: '/dashboard', params: { section: 'planner' } })} style={styles.demo}>
         <Text style={styles.demoText}>Try the Crop Planner</Text>
       </Pressable>
     </ReferenceScreen>

@@ -9,6 +9,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 const navigation: { label: string; route: Href; icon: IconName }[] = [
   { label: 'Profile', route: '/profile', icon: 'person-outline' },
+  { label: 'My Vets', route: '/my-vets', icon: 'medkit-outline' },
+  { label: 'My Shop', route: '/my-shop', icon: 'storefront-outline' },
   { label: 'Settings', route: '/settings', icon: 'settings-outline' },
   { label: 'Plugins', route: '/plugins', icon: 'extension-puzzle-outline' },
   { label: 'Feedback', route: '/feedback', icon: 'chatbox-ellipses-outline' },

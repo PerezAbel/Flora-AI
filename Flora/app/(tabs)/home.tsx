@@ -10,7 +10,7 @@ import { router } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { type TextInputInstance, type ScrollViewInstance, ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-const modes = [{ id: 'crop', label: 'Plants' }, { id: 'animal', label: 'Animals' }] as const;
+const modes = [{ id: 'crop', label: 'Plants' }, { id: 'animal', label: 'Animals' }, { id: 'soil', label: 'Soil' }] as const;
 
 export default function HomeScreen() {
   const { mode: themeMode } = useTheme();
@@ -18,7 +18,7 @@ export default function HomeScreen() {
   const styles = useMemo(() => createStyles(dark), [dark]);
   const { startConversation } = useChatHistory();
   const { addUploadedSnapshot } = useAgentData();
-  const [mode, setMode] = useState<CareMode>('crop');
+  const [mode, setMode] = useState<CareMode | 'soil'>('crop');
   const [symptoms, setSymptoms] = useState('');
   const [image, setImage] = useState<string>();
   const [notice, setNotice] = useState('');
@@ -29,6 +29,7 @@ export default function HomeScreen() {
   const input = useRef<TextInputInstance>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   const openChat = (scan?: ScanEntry) => {
+    if (mode === "soil") return;
     const question = symptoms.trim() || `Help me understand this ${mode === 'animal' ? 'animal' : 'plant'} check.`;
     const sessionId = startConversation(mode, question, async () => ({
       text: scan ? scanChatText(scan) : buildCareReply(mode), scan,
@@ -38,7 +39,7 @@ export default function HomeScreen() {
   };
 
   const analyzePhoto = async () => {
-    if (!image || scanPending.current) return;
+    if (mode === "soil" || !image || scanPending.current) return;
     scanPending.current = true;
     setAnalyzing(true);
     setNotice('');
@@ -100,11 +101,21 @@ export default function HomeScreen() {
               <View style={[styles.collagePhoto, styles.collageMain]}><Image source={imageSource(mode === 'animal' ? photos.livestock : photos.farm)} style={StyleSheet.absoluteFill} resizeMode="cover" /><View style={styles.photoShade} /><View style={styles.photoCaption}><Text style={styles.photoEyebrow}>GROWING TOGETHER</Text><Text style={styles.photoTitle}>{mode === 'animal' ? 'Every animal.\nA story worth caring for.' : 'A healthier farm,\none plant at a time.'}</Text></View></View>
               <View style={styles.collageSide}><View style={[styles.collagePhoto, { flex: 1 }]}><Image source={imageSource(mode === 'animal' ? photos.farm : photos.livestock)} style={StyleSheet.absoluteFill} resizeMode="cover" /></View><View style={[styles.collagePhoto, { flex: 1 }]}><Image source={imageSource(photos.tools)} style={StyleSheet.absoluteFill} resizeMode="cover" /><View style={styles.photoShade} /><Text style={styles.smallCaption}>Nurture • Observe • Thrive</Text></View></View>
             </View>
-            <Pressable accessibilityRole="button" onPress={() => input.current?.focus()} style={styles.keyboardButton}>
+            {mode !== 'soil' && <Pressable accessibilityRole="button" onPress={() => input.current?.focus()} style={styles.keyboardButton}>
               <Icon name="keypad-outline" size={15} color={dark ? "#89AD96" : "#536B59"} />
               <Text style={styles.muted}>Type symptoms or scan a photo</Text>
-            </Pressable>
+            </Pressable>}
           </View>
+          {mode === 'soil' ? (
+            <View style={styles.composer}>
+              <Text style={styles.sectionTitle}>Soil photo scan</Text>
+              <Text style={styles.muted}>Capture a soil sample and add any measured readings to your Farm Dashboard.</Text>
+              <Pressable accessibilityRole="button" onPress={() => router.push('/soil-scan')} style={styles.primary}>
+                <Icon name="scan-outline" size={19} color={dark ? '#05240E' : '#FFFFFF'} />
+                <Text style={styles.primaryText}>Scan soil</Text>
+              </Pressable>
+            </View>
+          ) : <>
           <View style={styles.composer}>
             <Text style={styles.sectionTitle}>What have you noticed?</Text>
             <TextInput ref={input} accessibilityLabel="Describe symptoms" multiline maxLength={3000} value={symptoms} onChangeText={(value) => { setSymptoms(value); }} placeholder={mode === 'crop' ? 'e.g. My tomato leaves are yellow with brown spots. It started 3 days ago…' : 'Species, age, symptoms, when they started, appetite and any treatment already given…'} placeholderTextColor={dark ? "#72917E" : "#637466"} style={styles.input} />
@@ -155,6 +166,7 @@ export default function HomeScreen() {
             <Text accessibilityRole="alert" style={styles.warning}>{notice}</Text>
             {notice.toLowerCase().includes('sign in') && <Pressable accessibilityRole="button" onPress={() => router.push('/login')} style={styles.smallButton}><Text style={styles.actionText}>Sign in</Text></Pressable>}
           </View>}
+          </>}
         </ScrollView>
       </KeyboardAvoidingView>
     </View>

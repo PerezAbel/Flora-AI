@@ -23,6 +23,8 @@ export default function RootLayout() {
               <Stack.Screen name="checkout" />
               <Stack.Screen name="history" />
               <Stack.Screen name="chat-history" />
+              <Stack.Screen name="my-vets" options={{ title: "My Vets", headerShown: true }} />
+              <Stack.Screen name="my-shop" options={{ title: "My Shop", headerShown: true }} />
               <Stack.Screen name="settings" options={{ title: "Settings", headerShown: true }} />
               <Stack.Screen name="plugins" options={{ title: "Plugins", headerShown: true }} />
               <Stack.Screen name="feedback" options={{ title: "Feedback", headerShown: true }} />
@@ -37,6 +39,7 @@ export default function RootLayout() {
               <Stack.Screen name="farmer-help-support" />
               <Stack.Screen name="alert-details" />
               <Stack.Screen name="language-settings" />
+              <Stack.Screen name="soil-scan" options={{ title: "Soil Scan", headerShown: true }} />
               <Stack.Screen name="upload-snapshot" />
               <Stack.Screen name="scanning" />
               <Stack.Screen name="live-monitoring" />

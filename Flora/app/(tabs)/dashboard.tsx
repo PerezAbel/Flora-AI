@@ -1,9 +1,10 @@
+import CropPlanner from "@/components/agro/crop-planner";
 import { MonitoringDashboard } from "@/components/agro/monitoring";
 import { Text } from "@/components/agro/ui";
 import { imageSource, photos } from "@/contexts/agro-context";
 import { useState } from "react";
 import { ImageBackground, Pressable, StyleSheet, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useTheme } from "@/contexts/theme-context";
 import {
   Button,
@@ -114,6 +115,8 @@ function Trend({ values }: { values: number[] }) {
 }
 export default function DashboardTab() {
   const { colors, mode } = useTheme();
+  const { section } = useLocalSearchParams<{ section?: string }>();
+  const showOverview = section === "overview";
   const [selected, setSelected] = useState(0);
   const [metric, setMetric] = useState("Health");
   const [device, setDevice] = useState<string>();
@@ -128,7 +131,12 @@ export default function DashboardTab() {
         : [35, 42, 40, 53, 45, 59, 52];
   return (
     <Page>
-      <Button title="Weather & Crop Planner" icon="partly-sunny-outline" onPress={() => router.push("/(tabs)/soil-intelligence")} />
+      <View style={s.row}>
+        <Pill text="Weather & crops" active={!showOverview} onPress={() => router.setParams({ section: "planner" })} />
+        <Pill text="Farm overview" active={showOverview} onPress={() => router.setParams({ section: "overview" })} />
+      </View>
+      <View style={[styles.panel, showOverview && styles.hidden]}><CropPlanner /></View>
+      <View style={[styles.panel, !showOverview && styles.hidden]}>
       <View style={s.between}>
         <Label>FARM OVERVIEW</Label>
         <Pill text="Connect device" onPress={() => setPairing(true)} />
@@ -349,6 +357,7 @@ export default function DashboardTab() {
         icon="scan"
         onPress={() => router.navigate("/home")}
       />
+      </View>
       <Sheet
         visible={pairing || !!device}
         title={device ?? "Connect your farm"}
@@ -380,6 +389,8 @@ export default function DashboardTab() {
   );
 }
 const styles = StyleSheet.create({
+  panel: { gap: 18 },
+  hidden: { display: "none" },
   farmTab: {
     flex: 1,
     padding: 11,

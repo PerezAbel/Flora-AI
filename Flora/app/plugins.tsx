@@ -7,7 +7,7 @@ export default function PluginsScreen() {
       <Card>
         <Text style={s.sectionTitle}>Weather and climate</Text>
         <Text style={s.text}>Use Open-Meteo forecasts and climate history in the Crop Planner.</Text>
-        <Button title="Open Crop Planner" icon="partly-sunny-outline" secondary onPress={() => router.navigate('/soil-intelligence')} />
+        <Button title="Open Crop Planner" icon="partly-sunny-outline" secondary onPress={() => router.navigate({ pathname: '/dashboard', params: { section: 'planner' } })} />
       </Card>
       <Card>
         <Text style={s.sectionTitle}>Farm devices</Text>

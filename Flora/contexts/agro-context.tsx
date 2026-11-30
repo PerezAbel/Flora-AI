@@ -4,6 +4,8 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
+import type { ImageSourcePropType } from "react-native";
+import type { SoilScan } from "@/services/soil-scan";
 import type { VetListing } from '@/services/vet-directory';
 
 export type Post = {
@@ -45,16 +47,22 @@ const initialVideos: FarmVideo[] = [
     sample: true,
   },
 ];
+export const productCategories = [
+  "Vegetables", "Cereals", "Dairy", "Livestock", "Seeds",
+  "Fertilizers", "Pesticides", "Equipment", "Produce",
+];
+
 export type Product = {
   id: string;
   name: string;
   seller: string;
   price: number;
   category: string;
-  photo: string;
+  photo: string | ImageSourcePropType;
   badge: string;
   imageUri?: string;
   stock?: number;
+  sold?: number;
 };
 export const photos = {
   farm: "https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=1000&q=85&fit=crop",
@@ -75,12 +83,13 @@ const initialPosts: Post[] = [
   { id: "p2", name: "Agnes Mutua", handle: "Machakos · 2h ago", avatar: 47, text: "My goat has been off-feed for 2 days, slightly bloated on left side. Has anyone experienced this? Looking for a local vet.", tag: "Animal Health", likes: 8, comments: [] },
 ];
 const initialProducts: Product[] = [
-  { id: "1", name: "Fresh Tomatoes", seller: "John Mwangi · Nakuru", price: 80, category: "Vegetables", photo: photos.vegetables, badge: "Vegetables" },
-  { id: "2", name: "Grade A Maize", seller: "Mary Wanjiku · Eldoret", price: 45, category: "Cereals", photo: photos.seeds, badge: "Cereals" },
-  { id: "3", name: "Fresh Milk (Raw)", seller: "Peter Njoroge · Kiambu", price: 60, category: "Dairy", photo: photos.livestock, badge: "Dairy" },
-  { id: "4", name: "French Beans", seller: "Grace Achieng · Meru", price: 120, category: "Vegetables", photo: photos.tools, badge: "Vegetables" },
+  { id: "1", name: "Fresh Tomatoes", seller: "John Mwangi · Nakuru", price: 80, category: "Vegetables", photo: require("@/assets/images/agro/marketplace-tomatoes.webp"), badge: "Vegetables" },
+  { id: "2", name: "Grade A Maize", seller: "Mary Wanjiku · Eldoret", price: 45, category: "Cereals", photo: photos.maize, badge: "Cereals" },
+  { id: "3", name: "Fresh Milk (Raw)", seller: "Peter Njoroge · Kiambu", price: 60, category: "Dairy", photo: require("@/assets/images/agro/marketplace-milk.webp"), badge: "Dairy" },
+  { id: "4", name: "French Beans", seller: "Grace Achieng · Meru", price: 120, category: "Vegetables", photo: require("@/assets/images/agro/marketplace-beans.webp"), badge: "Vegetables" },
 ];
 function useAgroState() {
+  const [soilScans, setSoilScans] = useState<SoilScan[]>([]);
   const [vetListings, setVetListings] = useState<VetListing[]>([]);
   const [posts, setPosts] = useState(initialPosts);
   const [videos, setVideos] = useState<FarmVideo[]>(initialVideos);
@@ -97,6 +106,8 @@ function useAgroState() {
   return {
     metric,
     setMetric,
+    soilScans,
+    setSoilScans,
     vetListings,
     setVetListings,
     posts,
@@ -137,6 +148,6 @@ const bundledPhotos: Record<string, number> = {
   [avatar(44)]: require("@/assets/images/agro/avatar-44.jpg"),
   [avatar(13)]: require("@/assets/images/agro/avatar-13.jpg"),
 };
-export function imageSource(uri: string) {
-  return bundledPhotos[uri] ?? { uri };
+export function imageSource(source: string | ImageSourcePropType): ImageSourcePropType {
+  return typeof source === "string" ? bundledPhotos[source] ?? { uri: source } : source;
 }
