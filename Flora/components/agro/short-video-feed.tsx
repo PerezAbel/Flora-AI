@@ -18,7 +18,7 @@ import {
   Share,
   StyleSheet,
   View,
-  type ViewToken,
+  type ListViewToken,
 } from "react-native";
 import { Button, C, Field, Icon, IconButton, s, Sheet, Text } from "./ui";
 import { useTheme } from "@/contexts/theme-context";
@@ -129,7 +129,7 @@ export function ShortVideoFeed({ onBack }: { onBack: () => void }) {
     return () => subscription.remove();
   }, []);
   const onViewableItemsChanged = useCallback(
-    ({ viewableItems }: { viewableItems: ViewToken<FarmVideo>[] }) => {
+    ({ viewableItems }: { viewableItems: ListViewToken[] }) => {
       if (viewableItems[0]) setActiveId(viewableItems[0].item.id);
     },
     [],

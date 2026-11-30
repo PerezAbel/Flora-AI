@@ -1,26 +1,12 @@
-import { useAgentData } from '@/contexts/agent-data-context';
 import { useLanguage } from '@/contexts/language-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 export default function LiveMonitoringScreen() {
   const { tr } = useLanguage();
-  const { addLiveMonitoringUpdate } = useAgentData();
   const params = useLocalSearchParams<{ mode?: string }>();
   const mode = params.mode === 'animal' ? 'animal' : 'crop';
-  const [running, setRunning] = useState(false);
-  const [updates, setUpdates] = useState(0);
-
-  useEffect(() => {
-    if (!running) return;
-    const id = setInterval(() => {
-      void addLiveMonitoringUpdate(mode);
-      setUpdates((c) => c + 1);
-    }, 4000);
-    return () => clearInterval(id);
-  }, [running, mode, addLiveMonitoringUpdate]);
 
   return (
     <View style={styles.screen}>
@@ -33,19 +19,16 @@ export default function LiveMonitoringScreen() {
 
       <View style={styles.liveView}>
         <View style={styles.liveBadge}>
-          <Text style={styles.liveBadgeText}>{running ? tr('LIVE') : tr('PAUSED')}</Text>
+          <Text style={styles.liveBadgeText}>{tr('PHOTO SCANS')}</Text>
         </View>
         <Text style={styles.liveText}>
-          {running
-            ? tr('Monitoring in progress. New analytics are being sent to Dashboard and Alerts.')
-            : tr('Start monitoring to stream live field analysis updates.')}
+          {tr('Live camera frames are not connected. Use Scan to analyze a photo.')}
         </Text>
-        <Text style={styles.countText}>{tr('Updates sent:')} {updates}</Text>
       </View>
 
       <View style={styles.actions}>
-        <Pressable onPress={() => setRunning((v) => !v)} style={styles.primaryBtn}>
-          <Text style={styles.primaryText}>{running ? tr('Stop Monitoring') : tr('Start Monitoring')}</Text>
+        <Pressable onPress={() => router.push({ pathname: "/upload-snapshot", params: { mode, capture: "1" } })} style={styles.primaryBtn}>
+          <Text style={styles.primaryText}>{tr('Scan a photo')}</Text>
         </Pressable>
         <Pressable onPress={() => router.push('/dashboard')} style={styles.secondaryBtn}>
           <Text style={styles.secondaryText}>{tr('Open Dashboard')}</Text>

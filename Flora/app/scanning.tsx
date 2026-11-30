@@ -1,6 +1,3 @@
-import { useChatHistory } from "@/contexts/chat-history-context";
-import { scanChatText } from "@/services/scan-chat";
-import { useAgentData } from '@/contexts/agent-data-context';
 import { useLanguage } from '@/contexts/language-context';
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -9,20 +6,14 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 export default function ScanningScreen() {
   const { tr } = useLanguage();
-  const { addQuickScan } = useAgentData();
   const params = useLocalSearchParams<{ mode?: string }>();
   const mode = params.mode === 'animal' ? 'animal' : 'crop';
-  const { startConversation } = useChatHistory();
   const [busy, setBusy] = useState(false);
 
   const runScan = () => {
     if (busy) return;
     setBusy(true);
-    const sessionId = startConversation(mode, `Run a preview ${mode === 'animal' ? 'animal' : 'plant'} check.`, async () => {
-      const scan = await addQuickScan(mode);
-      return { text: scanChatText(scan), scan };
-    });
-    router.replace({ pathname: '/chat-conversation', params: { sessionId } });
+    router.replace({ pathname: '/upload-snapshot', params: { mode, capture: '1' } });
   };
 
   return (
@@ -51,7 +42,7 @@ export default function ScanningScreen() {
         <Text style={styles.scanBtnText}>{tr('Analyze Current Frame')}</Text>
       </Pressable>
 
-      <Text style={styles.doneText}>Preview results will appear in the Flora AI chat.</Text>
+      <Text style={styles.doneText}>Photo classification will appear in the Flora AI chat.</Text>
     </ScrollView>
   );
 }

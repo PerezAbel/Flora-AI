@@ -1,15 +1,30 @@
+import { LOCAL_MODEL_URL } from '@/services/inference';
+import { signIn } from '@/services/api';
 import { ReferenceScreen } from '@/components/onboarding/reference-screen';
 import { useLanguage } from '@/contexts/language-context';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 export default function LoginPage() {
   const { tr } = useLanguage();
-  const { method } = useLocalSearchParams<{ method?: string }>();
+  const { method, from } = useLocalSearchParams<{ method?: string; from?: string }>();
+  const returnToFeedback = from === 'feedback';
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const phone = method === 'phone';
+  const [busy, setBusy] = useState(false);
+  const login = async () => {
+    if (busy) return;
+    if (phone) { Alert.alert('Email sign-in required', 'Use your registered email address to sign in.'); return; }
+    if (!name.trim() || !password) { Alert.alert('Sign in', 'Enter your email and password.'); return; }
+    setBusy(true);
+    try { await signIn(name, password); router.replace(returnToFeedback ? '/feedback' : '/home'); }
+    catch (error) { Alert.alert('Sign-in failed', error instanceof Error ? error.message : 'Please try again.'); }
+    finally { setBusy(false); }
+  };
+
+  if (LOCAL_MODEL_URL && !returnToFeedback) return <Redirect href="/home" />;
 
   return (
     <ReferenceScreen source={require('@/assets/images/4.png')}>
@@ -18,15 +33,15 @@ export default function LoginPage() {
         <Text accessibilityRole="header" style={styles.title}>{tr('Login')}</Text>
         <Text style={styles.subtitle}>{tr('Sign in to continue.')}</Text>
         <View style={[styles.field, { top: 140 }]}>
-          <Text style={styles.label}>{tr(phone ? 'PHONE' : 'NAME')}</Text>
-          <TextInput accessibilityLabel={tr(phone ? 'Phone' : 'Name')} autoComplete={phone ? 'tel' : 'username'} keyboardType={phone ? 'phone-pad' : 'default'} autoCapitalize="none" placeholder={phone ? '+254' : 'Jiara Martins'} placeholderTextColor="#545454" value={name} onChangeText={setName} style={styles.input} />
+          <Text style={styles.label}>{tr(phone ? 'PHONE' : 'EMAIL')}</Text>
+          <TextInput accessibilityLabel={tr(phone ? 'Phone' : 'Email')} autoComplete={phone ? 'tel' : 'email'} keyboardType={phone ? 'phone-pad' : 'email-address'} autoCapitalize="none" placeholder={phone ? '+254' : 'you@example.com'} placeholderTextColor="#545454" value={name} onChangeText={setName} style={styles.input} />
         </View>
         <View style={[styles.field, { top: 235 }]}>
           <Text style={styles.label}>{tr('PASSWORD')}</Text>
           <TextInput accessibilityLabel={tr('Password')} autoComplete="current-password" autoCapitalize="none" secureTextEntry placeholder="******" placeholderTextColor="#545454" value={password} onChangeText={setPassword} style={styles.input} />
         </View>
-        <Pressable accessibilityRole="button" onPress={() => router.replace('/home')} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
-          <Text style={styles.buttonText}>{tr('Log in')}</Text>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={() => void login()} style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
+          <Text style={styles.buttonText}>{tr(busy ? 'Signing in…' : 'Log in')}</Text>
         </Pressable>
         <Pressable accessibilityRole="button" onPress={() => Alert.alert(tr('Forgot Password?'), tr('Password reset is not connected yet.'))} style={styles.forgot}>
           <Text style={styles.linkText}>{tr('Forgot Password?')}</Text>

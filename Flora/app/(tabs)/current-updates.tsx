@@ -8,26 +8,46 @@ import {
   Sheet,
   s,
 } from "@/components/agro/ui";
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { apiRequest } from "@/services/api";
 import { Image, View } from "react-native";
 import { useAgentData } from "@/contexts/agent-data-context";
 import { imageSource, photos } from "@/contexts/agro-context";
 import { useTheme } from "@/contexts/theme-context";
+
+type WeatherNotification = { id: string; title: string; body: string };
 
 export default function AlertsTab() {
   const { colors } = useTheme();
   const { alerts } = useAgentData();
   const [filter, setFilter] = useState("All");
   const [selected, setSelected] = useState<string>();
+  const [weather, setWeather] = useState<WeatherNotification[]>([]);
+  const [weatherStatus, setWeatherStatus] = useState("");
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    setWeather([]);
+    setWeatherStatus("Loading saved weather advisories…");
+    apiRequest("/notifications/?category=weather").then(data => {
+      if (active) {
+        setWeather(data.results);
+        setWeatherStatus("");
+      }
+    }).catch(() => {
+      if (active) setWeatherStatus("Sign in and update a saved farm plan to see its advisories here.");
+    });
+    return () => { active = false; };
+  }, []));
   const alert = alerts.find((a) => a.id === selected);
   const visible = alerts.filter(
-    (a) =>
-      filter === "All" || a.mode === (filter === "Crops" ? "crop" : "animal"),
+    (a) => filter !== "Weather" && (
+      filter === "All" || a.mode === (filter === "Crops" ? "crop" : "animal")),
   );
   return (
     <Page>
-      <View style={s.row}>
-        {["All", "Crops", "Livestock"].map((f) => (
+      <View style={[s.row, { flexWrap: "wrap" }]}>
+        {["All", "Crops", "Livestock", "Weather"].map((f) => (
           <Pill
             key={f}
             text={f}
@@ -36,7 +56,15 @@ export default function AlertsTab() {
           />
         ))}
       </View>
-      <Text style={s.small}>Preview alerts · sample farm data</Text>
+      {(filter === "Weather" || filter === "All") && weather.map(item => (
+        <Card key={item.id}>
+          <Text style={s.sectionTitle}>{item.title}</Text>
+          <Text style={s.text}>{item.body}</Text>
+          <Button title="Open Crop Planner" secondary onPress={() => router.navigate("/soil-intelligence")} />
+        </Card>
+      ))}
+      {filter === "Weather" && !weather.length && <Text style={s.small}>{weatherStatus || "No saved weather advisories yet."}</Text>}
+      {filter !== "Weather" && <Text style={s.small}>Preview alerts · sample farm data</Text>}
       {visible.map((a) => (
         <Card key={a.id}>
           <Image source={imageSource(a.mode === "animal" ? photos.livestock : photos.maize)} style={styles.alertImage} accessibilityLabel={`${a.mode === "animal" ? "Animal" : "Plant"} alert image`} />
@@ -58,7 +86,7 @@ export default function AlertsTab() {
           />
         </Card>
       ))}
-      {!visible.length && (
+      {!visible.length && filter !== "Weather" && (
         <Card>
           <Icon name="checkmark-circle-outline" size={36} />
           <Text style={s.sectionTitle}>You’re all caught up</Text>

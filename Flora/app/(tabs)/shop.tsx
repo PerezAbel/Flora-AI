@@ -1,4 +1,3 @@
-import { SafeAreaView } from "react-native-safe-area-context";
 import {
   Button,
   C,
@@ -130,8 +129,8 @@ export default function ShopTab() {
   );
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: colors.bg }}><Page>
-      <View style={s.between}><Text style={{ fontFamily: "serif", fontSize: 22, fontWeight: "700" }}>Marketplace</Text><Pressable accessibilityRole="button" accessibilityLabel={`Cart, ${count} items`} onPress={() => setShowCart(true)} style={styles.cart}><Icon name="cart-outline" size={20} /><Text style={s.small}>{count || ""}</Text></Pressable></View>
+    <Page>
+      <View style={s.between}><Text style={s.sectionTitle}>Shopping cart</Text><Pressable accessibilityRole="button" accessibilityLabel={`Cart, ${count} items`} onPress={() => setShowCart(true)} style={styles.cart}><Icon name="cart-outline" size={20} /><Text style={s.small}>{count || ""}</Text></Pressable></View>
       <View style={s.row}>
         <View style={[styles.segment, { backgroundColor: colors.card }] }>
           {["Buy", "Sell", "My Shop"].map((m) => (
@@ -534,7 +533,7 @@ export default function ShopTab() {
           </>
         )}
       </Sheet>
-    </Page></SafeAreaView>
+    </Page>
   );
 }
 const styles = StyleSheet.create({

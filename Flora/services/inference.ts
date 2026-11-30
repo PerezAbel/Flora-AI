@@ -1,124 +1,84 @@
 import type { AgentMode, AlertLevel } from '@/contexts/agent-data-context';
-import { DEMO_RESULTS } from './demo-data';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+import { apiRequest } from './api';
 
 export type InferenceResult = {
   label: string;
-  confidence: number; // 0-1 or 0-100
+  confidence: number;
   description?: string;
   risk?: AlertLevel;
   recommendation?: string;
   treatment?: string[];
   prevention?: string[];
-  alternatives?: Array<{ label: string; confidence: number; description?: string }>;
+  alternatives?: { label: string; confidence: number; description?: string }[];
 };
 
-const MODEL_MAP: Record<AgentMode, { endpoint: string; modelId: string }> = {
-  // Animal agent bundles cattle + poultry weights on the server
-  animal: { endpoint: '/predict/animal', modelId: 'animal' },
-  crop: { endpoint: '/predict/plant', modelId: 'plant' },
-};
+const expoHost = Constants.expoConfig?.hostUri?.split(':')[0];
+const modelHost = Platform.OS === 'web' ? 'localhost'
+  : expoHost || (Platform.OS === 'android' ? '10.0.2.2' : 'localhost');
 
-const BASE_URL = process.env.EXPO_PUBLIC_INFERENCE_URL || 'http://localhost:8000';
-const AUTH_TOKEN = process.env.EXPO_PUBLIC_INFERENCE_TOKEN;
-const TIMEOUT_MS = 10000;
-// Hardcode agents to use demo responses only (no network calls).
-const DEMO_MODE = true;
+// Scan first during development; authenticated jobs can be enabled when ready.
+export const LOCAL_MODEL_URL = typeof __DEV__ !== 'undefined' && __DEV__ &&
+  process.env.EXPO_PUBLIC_USE_DJANGO_SCANS !== 'true'
+  ? (process.env.EXPO_PUBLIC_MODEL_URL || `http://${modelHost}:8001`).replace(/\/$/, '')
+  : undefined;
 
-function normalizeConfidence(raw: number | undefined): number {
-  if (raw === undefined || Number.isNaN(raw)) return 0.75; // sensible default
-  // Accept either 0-1 or 0-100
-  return raw > 1 ? Math.min(raw / 100, 1) : Math.min(Math.max(raw, 0), 1);
-}
-
-function keywordScore(text: string, haystack: string): number {
-  return text
-    .replace(/[^a-z0-9 ]/gi, ' ')
-    .toLowerCase()
-    .split(' ')
-    .filter((w) => w.length >= 3)
-    .reduce((score, w) => (haystack.includes(w) ? score + 1 : score), 0);
-}
-
-function shuffle<T>(arr: T[]): T[] {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
+function validateResult(result: InferenceResult): InferenceResult {
+  if (!result || typeof result.label !== 'string' || typeof result.confidence !== 'number' ||
+    !Number.isFinite(result.confidence) || result.confidence < 0 || result.confidence > 1) {
+    throw new Error('The model returned an invalid result.');
   }
-  return copy;
+  return result;
 }
 
-function randomTripleByMode(mode: AgentMode) {
-  const pool = DEMO_RESULTS.filter((r) => r.mode === mode);
-  return shuffle(pool).slice(0, 3);
-}
-
-function findDemoInference(mode: AgentMode, imageUri?: string): InferenceResult | null {
-  const uriLower = (imageUri || '').toLowerCase();
-  const filename = imageUri?.split('/').pop() ?? '';
-  const lower = filename.toLowerCase();
-  const candidates = DEMO_RESULTS.filter((r) => r.mode === mode);
-  if (!candidates.length) return null;
-
-  const scored = candidates
-    .map((r) => {
-      let score = 0;
-      const sourceBase = decodeURIComponent(r.source.split('/').pop() || '').toLowerCase();
-      if (lower.includes(r.id.toLowerCase())) score += 3;
-      if (lower.includes(sourceBase)) score += 3;
-      if (uriLower.includes(r.source.toLowerCase())) score += 4; // direct URL match
-      score += keywordScore(r.mostLikely, lower);
-      const extraKeywords = ['rust', 'blight', 'mosaic', 'blast', 'fmd', 'pox', 'bumble', 'lumpy'];
-      extraKeywords.forEach((k) => {
-        if (lower.includes(k) && r.mostLikely.toLowerCase().includes(k)) score += 2;
-      });
-      return { ref: r, score };
-    })
-    .sort((a, b) => b.score - a.score);
-
-  const bestScore = scored[0]?.score ?? 0;
-  const topThree = bestScore > 2 ? scored.slice(0, 3).map(({ ref }) => ref) : randomTripleByMode(mode);
-
-  const best = topThree[0];
-
-  if (bestScore === 0 && !DEMO_MODE) return null;
-  const confidence = normalizeConfidence(parseFloat(best.confidence));
-  return {
-    label: best.mostLikely,
-    confidence,
-    description: best.why,
-    risk: confidence > 0.88 ? 'High' : confidence > 0.75 ? 'Medium' : 'Low',
-    recommendation: `${best.treatment.join(' | ')}`,
-    treatment: best.treatment,
-    prevention: best.prevention,
-    alternatives: topThree.map((alt) => ({
-      label: alt.mostLikely,
-      confidence: normalizeConfidence(parseFloat(alt.confidence)),
-      description: alt.why,
-    })),
-  };
+async function runLocalModel(form: FormData): Promise<InferenceResult> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 120000);
+  try {
+    const response = await fetch(`${LOCAL_MODEL_URL}/predict/plant`, {
+      method: 'POST', body: form, signal: controller.signal,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : `Model request failed (${response.status}).`);
+    return validateResult(data);
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') throw new Error('The model took too long. Please retry.');
+    if (error instanceof TypeError) throw new Error('Cannot reach the model. Check the model server address and your Wi-Fi connection.');
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 export async function runInference(mode: AgentMode, imageUri?: string): Promise<InferenceResult> {
-  // Always return demo/hardcoded responses.
-  const demo = findDemoInference(mode, imageUri);
-  if (demo) return demo;
-
-  // Fallback: random three by mode to avoid repetitive healthy default.
-  const randomTop = randomTripleByMode(mode);
-  const primary = randomTop[0];
-  return {
-    label: primary?.mostLikely ?? (mode === 'crop' ? 'Crop disease (demo)' : 'Animal condition (demo)'),
-    confidence: normalizeConfidence(parseFloat(primary?.confidence ?? '0.8')),
-    description: primary?.why,
-    risk: 'Medium',
-    recommendation: primary?.treatment?.join(' | '),
-    treatment: primary?.treatment,
-    prevention: primary?.prevention,
-    alternatives: randomTop.map((alt) => ({
-      label: alt.mostLikely,
-      confidence: normalizeConfidence(parseFloat(alt.confidence)),
-      description: alt.why,
-    })),
-  };
+  if (!imageUri) throw new Error('Take or upload a photo before starting analysis.');
+  if (LOCAL_MODEL_URL && mode !== 'crop') throw new Error('The local model supports plant photos only. Choose Plants.');
+  const form = new FormData();
+  if (Platform.OS === 'web') {
+    const photo = await fetch(imageUri);
+    if (!photo.ok) throw new Error('Could not read the selected photo.');
+    const blob = await photo.blob();
+    const extension = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg';
+    form.append('file', blob, `scan.${extension}`);
+  } else {
+    const extension = imageUri.split('?')[0].split('.').pop()?.toLowerCase();
+    const type = extension === 'png' ? 'image/png' : extension === 'webp' ? 'image/webp' : 'image/jpeg';
+    form.append('file', { uri: imageUri, name: `scan.${extension || 'jpg'}`, type } as unknown as Blob);
+  }
+  if (LOCAL_MODEL_URL) return runLocalModel(form);
+  const media = await apiRequest('/media/', { method: 'POST', body: form });
+  const scan = await apiRequest('/scans/', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind: mode, media: media.id }),
+  });
+  const deadline = Date.now() + 120000;
+  let job = scan;
+  while (job.status === 'queued' || job.status === 'processing') {
+    if (Date.now() >= deadline) throw new Error('Analysis is still pending. Check that the scan worker and model server are running.');
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    job = await apiRequest(`/scans/${scan.id}/`);
+  }
+  if (job.status !== 'completed') throw new Error(job.error || 'Photo analysis failed. Please try again.');
+  return validateResult(job.result);
 }

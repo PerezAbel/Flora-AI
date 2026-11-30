@@ -23,7 +23,9 @@ export default function RootLayout() {
               <Stack.Screen name="checkout" />
               <Stack.Screen name="history" />
               <Stack.Screen name="chat-history" />
-              <Stack.Screen name="settings" />
+              <Stack.Screen name="settings" options={{ title: "Settings", headerShown: true }} />
+              <Stack.Screen name="plugins" options={{ title: "Plugins", headerShown: true }} />
+              <Stack.Screen name="feedback" options={{ title: "Feedback", headerShown: true }} />
               <Stack.Screen name="animal-well-being" />
               <Stack.Screen name="farm-profile" />
               <Stack.Screen name="field-zones" />

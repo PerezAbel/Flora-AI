@@ -34,8 +34,8 @@ export function ChatHistoryProvider({ children }: { children: ReactNode }) {
           const reply = await work();
           setSessions(old => old.map(s => s.id !== sessionId ? s : { ...s, updatedAt: Date.now(), messages: s.messages.map(m => m.id === messageId ? { ...m, ...reply, status: 'complete' } : m) }));
           jobs.current.delete(messageId);
-        } catch {
-          setSessions(old => old.map(s => s.id !== sessionId ? s : { ...s, messages: s.messages.map(m => m.id === messageId ? { ...m, text: 'I could not prepare this response. Please try again.', status: 'error' } : m) }));
+        } catch (error) {
+          setSessions(old => old.map(s => s.id !== sessionId ? s : { ...s, messages: s.messages.map(m => m.id === messageId ? { ...m, text: error instanceof Error ? error.message : 'I could not prepare this response. Please try again.', status: 'error' } : m) }));
         } finally { pending.current.delete(sessionId); }
       })();
     }, 0);

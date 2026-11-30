@@ -1,6 +1,5 @@
 import { useChatHistory } from "@/contexts/chat-history-context";
 import { buildCareReply } from "@/services/care-guidance";
-import { SafeAreaView } from "react-native-safe-area-context";
 
 import {
   useEffect,
@@ -1751,7 +1750,7 @@ export default function CommunityTab() {
       >
 
         <View style={{ backgroundColor: colors.card, padding: 19, gap: 12, borderBottomWidth: 1, borderBottomColor: colors.line, marginBottom: 14 }}>
-          <View style={s.between}><Text style={{ fontFamily: "serif", fontSize: 21, fontWeight: "700" }}>Farmer Community</Text><Pressable accessibilityRole="button" accessibilityLabel="Create a post" onPress={openCreatePost} style={{ backgroundColor: colors.mint, width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" }}><Icon name="add" color="#FFFFFF" size={22} /></Pressable></View>
+          <View style={s.between}><Text style={s.sectionTitle}>Discussions</Text><Pressable accessibilityRole="button" accessibilityLabel="Create a post" onPress={openCreatePost} style={{ backgroundColor: colors.mint, width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" }}><Icon name="add" color="#FFFFFF" size={22} /></Pressable></View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 7, paddingHorizontal: 11, borderRadius: 11, backgroundColor: colors.raised }}><Icon name="search" size={15} color={colors.muted} /><TextInput accessibilityLabel="Search discussions" placeholder="Search discussions..." placeholderTextColor={colors.muted} value={discussionQuery} onChangeText={setDiscussionQuery} style={{ flex: 1, paddingVertical: 8, color: colors.text, fontSize: 12 }} /></View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>{["All Posts", "Crop Issues", "Animal Health", "Market"].map(item => <Pressable key={item} accessibilityRole="button" accessibilityState={{ selected: topic === item }} onPress={() => setTopic(item)} style={{ backgroundColor: topic === item ? colors.mint : colors.raised, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20 }}><Text style={{ fontSize: 10, fontWeight: "600", color: topic === item ? "#FFFFFF" : colors.text }}>{item}</Text></Pressable>)}</ScrollView>
         </View>
@@ -1805,7 +1804,7 @@ export default function CommunityTab() {
   ===================================================== */
 
   return (
-    <SafeAreaView edges={["top"]} style={[styles.container, { backgroundColor: colors.card }]}>
+    <View style={[styles.container, { backgroundColor: colors.card }]}>
 
       {renderScreen()}
 
@@ -1870,7 +1869,7 @@ export default function CommunityTab() {
       {story ? <StoryViewer name={story} mediaUri={storyMedia} onClose={() => { setStory(undefined); setStoryMedia(undefined); }} /> : null}
       <StoryComposer visible={storyComposer} onClose={() => setStoryComposer(false)} onPreview={(uri) => { setStoryComposer(false); setStoryMedia(uri); setStory("Your story"); }} />
 
-    </SafeAreaView>
+    </View>
   );
 }
 

@@ -1,4 +1,4 @@
-import { SafeAreaView } from "react-native-safe-area-context";
+import { clearSession } from '@/services/api';
 import { ProfileSettings } from "@/components/agro/profile-settings";
 import { Text } from "@/components/agro/ui";
 import { imageSource, avatar, useAgro } from "@/contexts/agro-context";
@@ -38,12 +38,20 @@ export default function ProfileTab() {
     { title: "Payment Methods", icon: "card" },
     { title: "Language & Region", icon: "globe" },
     { title: "Scan History", icon: "clipboard" },
+    { title: "Chat History", icon: "chatbubbles-outline" },
     { title: "Help & Support", icon: "help-buoy" },
   ];
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: "#1C6035" }}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, padding: 16, backgroundColor: "#1C6035" }}><Image source={imageSource(avatar(12))} style={{ width: 52, height: 52, borderRadius: 26 }} /><View style={{ flex: 1 }}><Text style={{ color: "#FFFFFF", fontFamily: "serif", fontSize: 21, fontWeight: "700" }}>{profile.name}</Text><Text style={{ color: "#D0E4D4", fontSize: 11 }}>{profile.location}</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Edit profile" onPress={() => { setDraft(profile); setEdit(true); }}><Icon name="create-outline" color="#FFFFFF" /></Pressable></View>
     <Page>
+      <View style={{ flexDirection: "row", 
+        alignItems: "center", 
+        gap: 12, 
+        padding: 16, 
+        backgroundColor: "#1C6035" }}>
+      <Image source={imageSource(avatar(12))} style={{ width: 52, height: 52, borderRadius: 26 }} />
+      <View style={{ flex: 1 }}><Text style={{ 
+        color: "#FFFFFF", fontFamily: 
+        "serif", fontSize: 21, fontWeight: "700" }}>{profile.name}</Text><Text style={{ color: "#D0E4D4", fontSize: 11 }}>{profile.location}</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Edit profile" onPress={() => { setDraft(profile); setEdit(true); }}><Icon name="create-outline" color="#FFFFFF" /></Pressable></View>
       <ProfileSettings />
       <Text style={s.sectionTitle}>Account</Text>
       <View style={[styles.group, { backgroundColor: colors.card }]}>
@@ -51,7 +59,11 @@ export default function ProfileTab() {
           <Pressable
             accessibilityRole="button"
             key={item.title}
-          onPress={() => item.title === "Appearance & Settings" ? router.push("/settings") : setPanel(item.title)}
+            onPress={() => {
+              if (item.title === "Appearance & Settings") router.push("/settings");
+              else if (item.title === "Chat History") router.push("/chat-history");
+              else setPanel(item.title);
+            }}
             style={[styles.setting, i < settings.length - 1 && styles.line, { borderBottomColor: colors.line }]}
           >
             <View style={s.row}>
@@ -117,7 +129,7 @@ export default function ProfileTab() {
               <Card key={entry.id}>
                 <Text style={s.sectionTitle}>{entry.result}</Text>
                 <Text style={s.small}>
-                  {entry.mode} · {entry.time} · Demo scan
+                  {entry.mode} · {entry.time} · Photo classification
                 </Text>
               </Card>
             ))}
@@ -128,6 +140,7 @@ export default function ProfileTab() {
             <Button
               title="Sign Out"
               onPress={() => {
+                clearSession();
                 setPanel(undefined);
                 router.replace("/login");
               }}
@@ -178,7 +191,7 @@ export default function ProfileTab() {
           </>
         )}
       </Sheet>
-    </Page></SafeAreaView>
+    </Page>
   );
 }
 const styles = StyleSheet.create({

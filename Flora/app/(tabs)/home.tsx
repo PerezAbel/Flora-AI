@@ -1,16 +1,14 @@
 import { imageSource, photos } from "@/contexts/agro-context";
 import { useTheme } from '@/contexts/theme-context';
-import AppTopBar from '@/components/app-top-bar';
 import { Icon } from '@/components/agro/ui';
+import { scanChatText } from '@/services/scan-chat';
 import { buildCareReply, type CareMode } from '@/services/care-guidance';
 import { useChatHistory } from '@/contexts/chat-history-context';
-import { useAgentData } from '@/contexts/agent-data-context';
+import { useAgentData, type ScanEntry } from '@/contexts/agent-data-context';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useMemo, useRef, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { type TextInputInstance, type ScrollViewInstance, ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 const modes = [{ id: 'crop', label: 'Plants' }, { id: 'animal', label: 'Animals' }] as const;
 
@@ -19,26 +17,47 @@ export default function HomeScreen() {
   const dark = themeMode === 'dark';
   const styles = useMemo(() => createStyles(dark), [dark]);
   const { startConversation } = useChatHistory();
-  const { recordCareScan } = useAgentData();
+  const { addUploadedSnapshot } = useAgentData();
   const [mode, setMode] = useState<CareMode>('crop');
   const [symptoms, setSymptoms] = useState('');
   const [image, setImage] = useState<string>();
   const [notice, setNotice] = useState('');
   const [picking, setPicking] = useState(false);
-  const input = useRef<TextInput>(null);
-  const scroll = useRef<ScrollView>(null);
-  const openChat = (photo?: string) => {
-    const question = symptoms.trim() || `Help me check this ${mode === 'animal' ? 'animal' : 'plant'}.`;
-    const sessionId = startConversation(mode, question, async () => {
-      const scan = photo ? recordCareScan(mode, photo, symptoms.trim()) : undefined;
-      return { text: buildCareReply(mode), scan };
-    }, photo);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [result, setResult] = useState<ScanEntry>();
+  const scanPending = useRef(false);
+  const input = useRef<TextInputInstance>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
+  const openChat = (scan?: ScanEntry) => {
+    const question = symptoms.trim() || `Help me understand this ${mode === 'animal' ? 'animal' : 'plant'} check.`;
+    const sessionId = startConversation(mode, question, async () => ({
+      text: scan ? scanChatText(scan) : buildCareReply(mode), scan,
+    }), scan?.imageUri);
     input.current?.blur();
     router.push({ pathname: '/chat-conversation', params: { sessionId } });
   };
 
+  const analyzePhoto = async () => {
+    if (!image || scanPending.current) return;
+    scanPending.current = true;
+    setAnalyzing(true);
+    setNotice('');
+    setResult(undefined);
+    input.current?.blur();
+    try {
+      const scan = await addUploadedSnapshot(mode, image);
+      setResult(scan);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'Photo analysis failed. Please try again.');
+    } finally {
+      scanPending.current = false;
+      setAnalyzing(false);
+      requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: true }));
+    }
+  };
+
   const pick = async (camera: boolean) => {
-    if (picking) return;
+    if (picking || scanPending.current) return;
     setPicking(true);
     setNotice('');
     try {
@@ -53,7 +72,7 @@ export default function HomeScreen() {
       const result = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
       if (!result.canceled && result.assets[0]) {
         setImage(result.assets[0].uri);
-        openChat(result.assets[0].uri);
+        setResult(undefined);
         input.current?.blur();
       }
     } catch {
@@ -64,17 +83,15 @@ export default function HomeScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top']} style={styles.screen}>
-      <StatusBar style={dark ? "light" : "dark"} />
+    <View style={styles.screen}>
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
-          <AppTopBar dark={dark} />
           <View style={styles.hero}>
             <Text style={styles.eyebrow}>A little clarity. A healthier tomorrow.</Text>
             <Text style={styles.heading}>What Can I Do for{'\n'}You Today?</Text>
             <View style={styles.modes}>
               {modes.map((option) => (
-                <Pressable key={option.id} accessibilityRole="radio" aria-checked={mode === option.id} accessibilityState={{ checked: mode === option.id }} onPress={() => { setMode(option.id); setImage(undefined); setNotice(''); }} style={[styles.mode, mode === option.id && styles.modeActive]}>
+                <Pressable key={option.id} accessibilityRole="radio" aria-checked={mode === option.id} accessibilityState={{ checked: mode === option.id }} disabled={picking || analyzing} onPress={() => { setMode(option.id); setImage(undefined); setResult(undefined); setNotice(''); }} style={[styles.mode, mode === option.id && styles.modeActive]}>
                   <Text style={[styles.modeText, mode === option.id && styles.modeTextActive]}>{option.label}</Text>
                 </Pressable>
               ))}
@@ -94,21 +111,53 @@ export default function HomeScreen() {
             {image && (
               <View style={styles.attachment}>
                 <Image source={{ uri: image }} style={styles.thumbnail} />
-                <View style={{ flex: 1 }}><Text style={styles.body}>Photo attached</Text><Text style={styles.muted}>Saved in this form · not analyzed</Text></View>
-                <Pressable accessibilityRole="button" accessibilityLabel="Remove photo" onPress={() => { setImage(undefined); }} style={styles.iconButton}><Icon name="close" color={dark ? "#BAE7C8" : "#286542"} /></Pressable>
+                <View style={{ flex: 1 }}><Text style={styles.body}>Photo attached</Text><Text style={styles.muted}>Ready to analyze in AI Scanner</Text></View>
+                <Pressable accessibilityRole="button" accessibilityLabel="Remove photo" disabled={analyzing || picking} onPress={() => { setImage(undefined); setResult(undefined); setNotice(''); }} style={styles.iconButton}><Icon name="close" color={dark ? "#BAE7C8" : "#286542"} /></Pressable>
               </View>
             )}
             <View style={styles.actions}>
-              <Pressable accessibilityRole="button" disabled={picking} onPress={() => void pick(true)} style={styles.smallButton}><Icon name="scan-outline" size={19} color={dark ? "#BFF8CF" : "#286542"} /><Text style={styles.actionText}>Scan</Text></Pressable>
-              <Pressable accessibilityRole="button" disabled={picking} onPress={() => void pick(false)} style={styles.smallButton}><Icon name="image-outline" size={19} color={dark ? "#BFF8CF" : "#286542"} /><Text style={styles.actionText}>Upload</Text></Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel="Review symptoms and care guidance" disabled={picking || (!symptoms.trim() && !image)} onPress={() => openChat(image)} style={[styles.send, !symptoms.trim() && !image && { opacity: 0.4 }]}><Icon name="arrow-forward" color={dark ? "#03210E" : "#FFFFFF"} /></Pressable>
+              <Pressable accessibilityRole="button" disabled={picking || analyzing} onPress={() => void pick(true)} style={styles.smallButton}><Icon name="scan-outline" size={19} color={dark ? "#BFF8CF" : "#286542"} /><Text style={styles.actionText}>Scan</Text></Pressable>
+              <Pressable accessibilityRole="button" disabled={picking || analyzing} onPress={() => void pick(false)} style={styles.smallButton}><Icon name="image-outline" size={19} color={dark ? "#BFF8CF" : "#286542"} /><Text style={styles.actionText}>Upload</Text></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel={image ? "Analyze photo" : "Review symptoms and care guidance"} disabled={picking || analyzing || (!symptoms.trim() && !image)} onPress={() => image ? void analyzePhoto() : openChat()} style={[styles.send, !symptoms.trim() && !image && { opacity: 0.4 }]}><Icon name="arrow-forward" color={dark ? "#03210E" : "#FFFFFF"} /></Pressable>
             </View>
+            {image && (
+              <Pressable accessibilityRole="button" disabled={picking || analyzing} onPress={() => void analyzePhoto()} style={[styles.primary, (picking || analyzing) && { opacity: 0.6 }]}>
+                {analyzing ? <ActivityIndicator color={dark ? '#05240E' : '#FFFFFF'} /> : <Icon name="scan-outline" color={dark ? '#05240E' : '#FFFFFF'} />}
+                <Text style={styles.primaryText}>{analyzing ? 'Analyzing photo…' : notice ? 'Retry analysis' : 'Analyze photo'}</Text>
+              </Pressable>
+            )}
           </View>
-          <Text style={styles.footnote}>Care guidance preview · Clinical diagnosis is not connected.</Text>
-          {!!notice && <Text accessibilityRole="alert" style={styles.warning}>{notice}</Text>}
+          {analyzing && <View accessibilityRole="progressbar" accessibilityLabel="Analyzing your photo" accessibilityLiveRegion="polite" style={styles.results}>
+            <Text style={styles.sectionTitle}>Analyzing your photo</Text>
+            <Text style={styles.muted}>Uploading the image and waiting for the model. This can take up to two minutes.</Text>
+          </View>}
+          {result && <View accessibilityLiveRegion="polite" style={styles.results}>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>Scan result</Text>
+            <Text selectable style={styles.resultTitle}>{result.result}</Text>
+            <Text style={styles.body}>Model confidence: {result.confidence}</Text>
+            {!!result.description && <Text selectable style={styles.muted}>{result.description}</Text>}
+            {!!result.alternatives?.length && <>
+              <View style={styles.divider} />
+              <Text style={styles.sectionTitle}>Top predictions</Text>
+              {result.alternatives.map(prediction => <View key={prediction.label} style={styles.prediction}>
+                <Text selectable style={[styles.body, { flex: 1 }]}>{prediction.label}</Text>
+                <Text style={styles.body}>{prediction.confidence}</Text>
+              </View>)}
+            </>}
+            <Text style={styles.muted}>Saved to scan history. Model confidence does not indicate disease severity.</Text>
+            <Pressable accessibilityRole="button" onPress={() => openChat(result)} style={styles.smallButton}>
+              <Icon name="chatbubble-outline" size={19} color={dark ? '#BFF8CF' : '#286542'} />
+              <Text style={styles.actionText}>Open result in chat</Text>
+            </Pressable>
+          </View>}
+          <Text style={styles.footnote}>Crop photos use the trained model · Results are not a confirmed diagnosis.</Text>
+          {!!notice && <View accessibilityLiveRegion="polite" style={styles.results}>
+            <Text accessibilityRole="alert" style={styles.warning}>{notice}</Text>
+            {notice.toLowerCase().includes('sign in') && <Pressable accessibilityRole="button" onPress={() => router.push('/login')} style={styles.smallButton}><Text style={styles.actionText}>Sign in</Text></Pressable>}
+          </View>}
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -147,6 +196,7 @@ const createStyles = (dark: boolean) => StyleSheet.create({
   footnote: { color: (dark ? '#83A28D' : '#637466'), fontSize: 11, textAlign: 'center' },
   warning: { color: (dark ? '#FFD194' : '#925B1F'), fontSize: 13, lineHeight: 20 },
   results: { padding: 20, borderRadius: 24, backgroundColor: (dark ? '#0C2114' : '#FFFFFF'), borderWidth: 1, borderColor: (dark ? '#235334' : '#D5DDD1'), gap: 15 },
+  prediction: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   resultTitle: { color: (dark ? '#D4FADF' : '#1C4930'), fontSize: 25, fontWeight: '500' },
   body: { color: (dark ? '#BFDBC8' : '#344D3A'), fontSize: 14, lineHeight: 23 },
   divider: { height: 1, backgroundColor: (dark ? '#25432E' : '#D5DDD1') },

@@ -5,7 +5,7 @@ import { Icon, IconButton, Text } from '@/components/agro/ui';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { careGuidance } from '@/services/care-guidance';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { type ScrollViewInstance, ActivityIndicator, Image, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 function MessageImage({ uri, caption }: { uri: string; caption: string }) {
@@ -21,7 +21,7 @@ export default function ChatConversationScreen() {
   const guidance = careGuidance[session?.agent ?? 'crop'];
   const [input, setInput] = useState('');
   const [notice, setNotice] = useState('');
-  const scroll = useRef<ScrollView>(null);
+  const scroll = useRef<ScrollViewInstance>(null);
   const nearBottom = useRef(true);
   const thinking = session?.messages.some(m => m.status === 'thinking') ?? false;
   const ask = () => {
@@ -34,7 +34,7 @@ export default function ChatConversationScreen() {
     <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.messages} onScroll={event => { const { contentOffset, contentSize, layoutMeasurement } = event.nativeEvent; nearBottom.current = contentOffset.y + layoutMeasurement.height >= contentSize.height - 100; }} scrollEventThrottle={100} onContentSizeChange={() => { if (nearBottom.current) scroll.current?.scrollToEnd({ animated: true }); }}>
       {session?.messages.map(msg => <View key={msg.id} style={[styles.message, { alignSelf: msg.role === 'user' ? 'flex-end' : 'stretch', backgroundColor: msg.role === 'user' ? colors.raised : colors.card, borderColor: colors.line, maxWidth: msg.role === 'user' ? '88%' : '100%' }]}>
         <Text style={{ color: colors.mint, fontWeight: '700', fontSize: 12 }}>{msg.role === 'user' ? 'You' : 'Flora AI'}</Text>
-        {msg.status === 'thinking' ? <View accessibilityRole="progressbar" accessibilityLabel="AI is thinking" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 }}><ActivityIndicator color={colors.mint} /><View><Text>AI is thinking…</Text><Text style={{ color: colors.muted, fontSize: 11 }}>Preparing your preview response</Text></View></View> : <>
+        {msg.status === 'thinking' ? <View accessibilityRole="progressbar" accessibilityLabel="AI is thinking" accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 }}><ActivityIndicator color={colors.mint} /><View><Text>AI is thinking…</Text><Text style={{ color: colors.muted, fontSize: 11 }}>Preparing your response</Text></View></View> : <>
           {!!msg.text && <Text selectable style={{ fontSize: 14, lineHeight: 23 }}>{msg.text}</Text>}
           {(msg.scan?.imageUri || msg.imageUri) && <MessageImage uri={(msg.scan?.imageUri || msg.imageUri)!} caption={msg.role === 'user' ? 'Your attached photo' : 'Photo from this check — not a diagnostic reference image'} />}
           {msg.status === 'error' && <Pressable accessibilityRole="button" disabled={thinking} onPress={() => session && retryMessage(session.id, msg.id)} style={styles.action}><Icon name="refresh" size={17} /><Text style={{ color: colors.mint }}>Try again</Text></Pressable>}

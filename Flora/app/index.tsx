@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
+import { LOCAL_MODEL_URL } from '@/services/inference';
+import { Redirect, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -8,10 +9,12 @@ export default function LogoScreen() {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || LOCAL_MODEL_URL) return;
     const timer = setTimeout(() => router.replace('./welcome'), 1600);
     return () => clearTimeout(timer);
   }, [ready]);
+
+  if (LOCAL_MODEL_URL) return <Redirect href="/home" />;
 
   return (
     <View style={styles.screen}>

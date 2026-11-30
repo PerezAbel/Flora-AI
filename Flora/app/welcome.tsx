@@ -23,6 +23,9 @@ export default function LandingPage() {
       <Pressable accessibilityRole="button" accessibilityLabel={tr('Sign in with email')} onPress={() => router.push('/login')} style={styles.email} />
       <Pressable accessibilityRole="button" accessibilityLabel={tr('Sign in with phone')} onPress={() => router.push({ pathname: '/login', params: { method: 'phone' } })} style={styles.phone} />
       <Pressable accessibilityRole="link" accessibilityLabel={tr('Sign up now')} onPress={() => router.push('/signup')} style={({ pressed }) => [styles.signup, pressed && styles.pressed]} />
+      <Pressable accessibilityRole="link" onPress={() => router.push('/(tabs)/soil-intelligence')} style={styles.demo}>
+        <Text style={styles.demoText}>Try the Crop Planner</Text>
+      </Pressable>
     </ReferenceScreen>
   );
 }
@@ -38,5 +41,7 @@ const styles = StyleSheet.create({
   email: { position: 'absolute', left: 144, top: 593, width: 47, height: 47, borderRadius: 24 },
   phone: { position: 'absolute', left: 202, top: 593, width: 47, height: 47, borderRadius: 24 },
   signup: { position: 'absolute', left: 103, top: 705, width: 208, height: 48 },
+  demo: { position: 'absolute', left: 83, top: 774, width: 248, height: 48, borderRadius: 16, backgroundColor: '#1A2911', alignItems: 'center', justifyContent: 'center' },
+  demoText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
   pressed: { opacity: 0.75 },
 });

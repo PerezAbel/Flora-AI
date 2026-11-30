@@ -128,6 +128,7 @@ export default function DashboardTab() {
         : [35, 42, 40, 53, 45, 59, 52];
   return (
     <Page>
+      <Button title="Weather & Crop Planner" icon="partly-sunny-outline" onPress={() => router.push("/(tabs)/soil-intelligence")} />
       <View style={s.between}>
         <Label>FARM OVERVIEW</Label>
         <Pill text="Connect device" onPress={() => setPairing(true)} />
