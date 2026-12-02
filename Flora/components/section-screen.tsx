@@ -1,3 +1,4 @@
+import { useTheme } from '@/contexts/theme-context';
 import { StyleSheet, Text, View } from 'react-native';
 
 type Props = {
@@ -6,28 +7,26 @@ type Props = {
 };
 
 export default function SectionScreen({ title, body }: Props) {
+  const { colors } = useTheme();
   return (
-    <View style={styles.screen}>
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.body}>{body}</Text>
+    <View style={[styles.screen, { backgroundColor: colors.bg }]}>
+      <Text style={[styles.title, { color: colors.text }]}>{title}</Text>
+      <Text style={[styles.body, { color: colors.muted }]}>{body}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
-    backgroundColor: '#F8FFF9',
     flex: 1,
     padding: 18,
   },
   title: {
-    color: '#123524',
     fontSize: 30,
     fontWeight: '800',
     marginBottom: 10,
   },
   body: {
-    color: '#2E4A3A',
     fontSize: 16,
     lineHeight: 24,
   },

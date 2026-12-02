@@ -8,10 +8,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 export function FloraPageHeader({ title, onBack }: { title: string; onBack?: () => void }) {
   const { colors, mode } = useTheme();
   const { tr } = useLanguage();
-  return <SafeAreaView edges={['top']} style={{ backgroundColor: colors.bg }}>
+  return <SafeAreaView edges={['top']} style={{ backgroundColor: colors.card }}>
     <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
     <View style={styles.inner}>
-      <AppTopBar title={tr(title)} dark={mode === 'dark'} onBack={onBack} />
+      <AppTopBar title={tr(title)} onBack={onBack} />
     </View>
   </SafeAreaView>;
 }

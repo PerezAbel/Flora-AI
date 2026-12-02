@@ -1,8 +1,7 @@
 import { useLanguage } from "@/contexts/language-context";
 import { Icon, type IconName } from '@/components/agro/ui';
 import { FloraLogo } from '@/components/flora-logo';
-import { avatar, imageSource } from '@/contexts/agro-context';
-import { useTheme } from '@/contexts/theme-context';
+import { darkNavigationIconColor, useTheme } from '@/contexts/theme-context';
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -12,18 +11,19 @@ const navigation: { label: string; route: Href; icon: IconName }[] = [
   { label: 'Profile', route: '/profile', icon: 'person-outline' },
   { label: 'My Vets', route: '/my-vets', icon: 'medkit-outline' },
   { label: 'My Shop', route: '/my-shop', icon: 'storefront-outline' },
-  { label: 'Settings', route: '/settings', icon: 'settings-outline' },
   { label: 'Plugins', route: '/plugins', icon: 'extension-puzzle-outline' },
   { label: 'Feedback', route: '/feedback', icon: 'chatbox-ellipses-outline' },
   { label: 'Policies', route: '/privacy-and-data', icon: 'shield-checkmark-outline' },
   { label: 'Help', route: '/farmer-help-support', icon: 'help-circle-outline' },
 ];
 
-export default function AppTopBar({ dark = false, title = 'Flora AI', onBack }: { dark?: boolean; title?: string; onBack?: () => void }) {
+export default function AppTopBar({ title = 'Flora AI', onBack }: { title?: string; onBack?: () => void }) {
   const { tr } = useLanguage();
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
   const [open, setOpen] = useState(false);
-  const foreground = dark ? '#C4F9D3' : colors.text;
+  const dark = mode === 'dark';
+  const foreground = dark ? '#FFFFFF' : colors.text;
+  const iconColor = dark ? darkNavigationIconColor : foreground;
 
   function closeMenu() {
     setOpen(false);
@@ -32,15 +32,15 @@ export default function AppTopBar({ dark = false, title = 'Flora AI', onBack }: 
   return (
     <View style={styles.bar}>
       {onBack && <Pressable accessibilityRole="button" accessibilityLabel={tr('Back')} onPress={onBack}
-        style={({ pressed }) => [styles.button, styles.returnButton, { backgroundColor: pressed ? colors.mint : colors.raised }]}>
-        {({ pressed }) => <Icon name="return-up-back-outline" color={pressed ? colors.bg : foreground} size={22} />}
+        style={({ pressed }) => [styles.button, styles.returnButton, { backgroundColor: pressed ? (dark ? colors.line : colors.mint) : colors.raised }]}>
+        {({ pressed }) => <Icon name="return-up-back-outline" color={pressed && !dark ? '#FFFFFF' : iconColor} size={22} />}
       </Pressable>}
       <View style={styles.button} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <FloraLogo height={34} />
+        <FloraLogo height={34} tintColor={dark ? iconColor : undefined} />
       </View>
       <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.title, { color: foreground }]}>{title}</Text>
       <Pressable accessibilityRole="button" accessibilityLabel="Notifications" onPress={() => router.navigate('/current-updates')} style={styles.button}>
-        <Icon name="notifications-outline" color={foreground} size={23} />
+        <Icon name="notifications-outline" color={iconColor} size={23} />
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -49,7 +49,11 @@ export default function AppTopBar({ dark = false, title = 'Flora AI', onBack }: 
         onPress={() => setOpen(true)}
         style={styles.button}
       >
-        <Image source={imageSource(avatar(12))} style={[styles.avatar, { borderColor: colors.mint }]} accessible={false} />
+        <Image
+          source={require('@/assets/images/agro/default-profile.webp')}
+          style={[styles.avatar, { borderColor: dark ? foreground : colors.mint }]}
+          accessible={false}
+        />
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={closeMenu}>
         <View style={styles.overlay}>

@@ -1,6 +1,6 @@
 import SoilScanner from "@/components/agro/soil-scanner";
 import { imageSource, photos } from "@/contexts/agro-context";
-import { useTheme } from '@/contexts/theme-context';
+import { themeColors, useTheme } from '@/contexts/theme-context';
 import { Icon } from '@/components/agro/ui';
 import { scanChatText } from '@/services/scan-chat';
 import { buildCareReply, type CareMode } from '@/services/care-guidance';
@@ -166,7 +166,7 @@ export default function HomeScreen() {
 }
 
 const createStyles = (dark: boolean) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: (dark ? '#030C07' : '#F7F5F0') },
+  screen: { flex: 1, backgroundColor: dark ? '#030C07' : themeColors.light.bg },
   page: { flexGrow: 1, width: '100%', maxWidth: 680, alignSelf: 'center', paddingHorizontal: 22, paddingBottom: 24, gap: 16 },
   hero: { alignItems: 'center', paddingTop: 20 },
   eyebrow: { color: (dark ? '#8ABC9A' : '#536B59'), fontSize: 11, letterSpacing: 0.5, textAlign: 'center' },

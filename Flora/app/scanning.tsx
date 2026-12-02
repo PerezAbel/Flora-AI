@@ -1,10 +1,12 @@
 import { useLanguage } from '@/contexts/language-context';
+import { useTheme } from '@/contexts/theme-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 export default function ScanningScreen() {
   const { tr } = useLanguage();
+  const { colors, mode: themeMode } = useTheme();
   const params = useLocalSearchParams<{ mode?: string }>();
   const mode = params.mode === 'animal' ? 'animal' : 'crop';
   const [busy, setBusy] = useState(false);
@@ -16,7 +18,7 @@ export default function ScanningScreen() {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.screen}>
+    <ScrollView style={{ backgroundColor: themeMode === 'dark' ? '#010B24' : colors.bg }} contentContainerStyle={styles.screen}>
 
       <View style={styles.scanFrame}>
         <View style={styles.corner} />
@@ -25,7 +27,7 @@ export default function ScanningScreen() {
         <View style={[styles.corner, styles.cornerBottomRight]} />
       </View>
 
-      <Text style={styles.hint}>
+      <Text style={[styles.hint, { color: colors.muted }]}>
         {mode === 'crop'
           ? tr('Point camera at crop leaves/stem and keep it steady.')
           : tr('Point camera at the animal and keep it steady for health cues.')}
@@ -35,13 +37,13 @@ export default function ScanningScreen() {
         <Text style={styles.scanBtnText}>{tr('Analyze Current Frame')}</Text>
       </Pressable>
 
-      <Text style={styles.doneText}>Photo classification will appear in the Flora AI chat.</Text>
+      <Text style={[styles.doneText, { color: colors.mint }]}>Photo classification will appear in the Flora AI chat.</Text>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { alignItems: 'center', backgroundColor: '#010B24', flexGrow: 1, paddingBottom: 30, paddingHorizontal: 16, paddingTop: 56 },
+  screen: { alignItems: 'center', flexGrow: 1, paddingBottom: 30, paddingHorizontal: 16, paddingTop: 56 },
   scanFrame: {
     borderColor: '#2E5AA8',
     borderRadius: 16,
@@ -73,7 +75,7 @@ const styles = StyleSheet.create({
     right: 10,
     top: undefined,
   },
-  hint: { color: '#B9C9E8', fontSize: 13, marginTop: 16, textAlign: 'center' },
+  hint: { fontSize: 13, marginTop: 16, textAlign: 'center' },
   scanBtn: {
     alignItems: 'center',
     backgroundColor: '#2563EB',
@@ -83,5 +85,5 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
   },
   scanBtnText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
-  doneText: { color: '#8CE9B0', fontSize: 13, marginTop: 10, textAlign: 'center' },
+  doneText: { fontSize: 13, marginTop: 10, textAlign: 'center' },
 });

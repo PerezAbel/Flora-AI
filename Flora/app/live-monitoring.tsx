@@ -1,14 +1,16 @@
 import { useLanguage } from '@/contexts/language-context';
+import { useTheme } from '@/contexts/theme-context';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 export default function LiveMonitoringScreen() {
   const { tr } = useLanguage();
+  const { colors, mode: themeMode } = useTheme();
   const params = useLocalSearchParams<{ mode?: string }>();
   const mode = params.mode === 'animal' ? 'animal' : 'crop';
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { backgroundColor: themeMode === 'dark' ? '#010B24' : colors.bg }]}>
 
       <View style={styles.liveView}>
         <View style={styles.liveBadge}>
@@ -24,10 +26,10 @@ export default function LiveMonitoringScreen() {
           <Text style={styles.primaryText}>{tr('Scan a photo')}</Text>
         </Pressable>
         <Pressable onPress={() => router.push('/dashboard')} style={styles.secondaryBtn}>
-          <Text style={styles.secondaryText}>{tr('Open Dashboard')}</Text>
+          <Text style={[styles.secondaryText, { color: colors.text }]}>{tr('Open Dashboard')}</Text>
         </Pressable>
         <Pressable onPress={() => router.push('/current-updates')} style={styles.secondaryBtn}>
-          <Text style={styles.secondaryText}>{tr('Open Alerts')}</Text>
+          <Text style={[styles.secondaryText, { color: colors.text }]}>{tr('Open Alerts')}</Text>
         </Pressable>
       </View>
     </View>
@@ -35,7 +37,7 @@ export default function LiveMonitoringScreen() {
 }
 
 const styles = StyleSheet.create({
-  screen: { backgroundColor: '#010B24', flex: 1, paddingHorizontal: 16, paddingTop: 56 },
+  screen: { flex: 1, paddingHorizontal: 16, paddingTop: 56 },
   liveView: {
     backgroundColor: '#112C5D',
     borderColor: '#2E5AA8',
@@ -60,5 +62,5 @@ const styles = StyleSheet.create({
   primaryBtn: { alignItems: 'center', backgroundColor: '#2563EB', borderRadius: 10, paddingVertical: 12 },
   primaryText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   secondaryBtn: { alignItems: 'center', borderColor: '#2E5AA8', borderRadius: 10, borderWidth: 1, paddingVertical: 10 },
-  secondaryText: { color: '#CDE0FF', fontSize: 13, fontWeight: '700' },
+  secondaryText: { fontSize: 13, fontWeight: '700' },
 });

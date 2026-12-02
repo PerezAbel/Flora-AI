@@ -23,6 +23,7 @@ export type VetListing = {
   hours: string;
   fees: string;
   farmVisits: boolean;
+  photoUri?: string;
   sample: boolean;
   directory?: boolean;
   position?: CarePosition;
@@ -31,18 +32,46 @@ export type VetListing = {
 
 export const sampleVetListings: VetListing[] = [
   {
-    id: 'sample-vet', name: 'Example Farm Veterinary Practice', practitioner: 'Example veterinary team',
-    category: 'vet', town: 'Nairobi example', position: { latitude: -1.306, longitude: 36.799 }, address: '', phone: '',
+    id: 'sample-vet', name: 'Farm Veterinary Practice', practitioner: 'Veterinary team',
+    category: 'vet', town: '', address: '', phone: '',
     services: ['Livestock consultations', 'Vaccination', 'Poultry care', 'Farm visits'],
-    description: 'An example of how a veterinary practice and its services appear to farmers.',
+    description: 'A preview of a veterinary practice and the services it might offer.',
     hours: 'Hours provided by the practice', fees: 'Ask for a quote', farmVisits: true, sample: true,
   },
   {
-    id: 'sample-plant', name: 'Example Plant Health Clinic', practitioner: 'Example crop specialist',
-    category: 'agronomist', town: 'Nairobi example', position: { latitude: -1.263, longitude: 36.826 }, address: '', phone: '',
-    services: ['Plant health assessment', 'Soil sampling', 'Pest management advice'],
-    description: 'An example listing for an agronomist or plant diagnostic service.',
+    id: 'sample-herd', name: 'Herd Health Veterinary Clinic', practitioner: 'Livestock veterinary team',
+    category: 'vet', town: '', address: '', phone: '',
+    services: ['Herd health checks', 'Calving support', 'Farm visits'],
+    description: 'A preview of a veterinary clinic that supports cattle, sheep and goat farmers.',
+    hours: 'By appointment', fees: 'Ask for a quote', farmVisits: true, sample: true,
+  },
+  {
+    id: 'sample-poultry', name: 'Poultry Veterinary Office', practitioner: 'Poultry veterinary team',
+    category: 'vet', town: '', address: '', phone: '',
+    services: ['Flock health checks', 'Vaccination planning', 'Biosecurity advice'],
+    description: 'A preview of a veterinary office focused on poultry health.',
     hours: 'By appointment', fees: 'Ask for a quote', farmVisits: false, sample: true,
+  },
+  {
+    id: 'sample-plant', name: 'Plant Health Clinic', practitioner: 'Crop specialist',
+    category: 'agronomist', town: '', address: '', phone: '',
+    services: ['Plant health assessment', 'Soil sampling', 'Pest management advice'],
+    description: 'A preview of an agronomist or plant diagnostic service.',
+    hours: 'By appointment', fees: 'Ask for a quote', farmVisits: false, sample: true,
+  },
+  {
+    id: 'sample-soil', name: 'Soil and Crop Advisory Office', practitioner: 'Agronomy team',
+    category: 'agronomist', town: '', address: '', phone: '',
+    services: ['Soil testing', 'Crop nutrition advice', 'Farm visits'],
+    description: 'A preview of an office that helps farmers understand soil test results and plan crop nutrition.',
+    hours: 'By appointment', fees: 'Ask for a quote', farmVisits: true, sample: true,
+  },
+  {
+    id: 'sample-field', name: 'Field Crop Advisory Centre', practitioner: 'Field crop specialists',
+    category: 'agronomist', town: '', address: '', phone: '',
+    services: ['Field assessments', 'Crop rotation planning', 'Irrigation advice'],
+    description: 'A preview of an agronomy office that helps farmers plan and manage field crops.',
+    hours: 'By appointment', fees: 'Ask for a quote', farmVisits: true, sample: true,
   },
 ];
 

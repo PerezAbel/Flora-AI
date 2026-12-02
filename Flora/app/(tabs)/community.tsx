@@ -50,6 +50,7 @@ import {
 
 import {
   avatar,
+  communityTopics,
   imageSource,
   photos,
   useAgro,
@@ -187,6 +188,9 @@ export default function CommunityTab() {
   const {
     posts,
     setPosts,
+    savedPostIds,
+    toggleSavedPost,
+    defaultFeedTopic,
     profile,
   } = useAgro();
 
@@ -205,10 +209,13 @@ export default function CommunityTab() {
   ===================================================== */
 
   const [discussionQuery, setDiscussionQuery] = useState("");
-  const [topic, setTopic] = useState("All Posts");
+  const [topicOverride, setTopicOverride] = useState<{ defaultTopic: typeof defaultFeedTopic; topic: typeof defaultFeedTopic }>();
+  const topic = topicOverride?.defaultTopic === defaultFeedTopic ? topicOverride.topic : defaultFeedTopic;
   const visiblePosts = posts.filter(post => {
     const content = `${post.title ?? ""} ${post.text} ${post.name} ${post.tag}`.toLowerCase();
-    const matchesTopic = topic === "All Posts" || (topic === "Animal Health" ? /animal|goat|cattle|chicken|livestock/.test(content) : topic === "Market" ? /market|sell|price|harvest/.test(content) : /crop|maize|leaf|leaves|seed|field/.test(content));
+    const matchesTopic = topic === "Saved"
+      ? savedPostIds?.includes(post.id)
+      : topic === "All Posts" || (topic === "Animal Health" ? /animal|goat|cattle|chicken|livestock/.test(content) : topic === "Market" ? /market|sell|price|harvest/.test(content) : /crop|maize|leaf|leaves|seed|field/.test(content));
     return matchesTopic && content.includes(discussionQuery.toLowerCase().trim());
   });
 
@@ -638,11 +645,11 @@ export default function CommunityTab() {
      LIKE POST
   ===================================================== */
 
-  const vote = (id: string, direction: -1 | 1) => {
+  const toggleLike = (id: string) => {
     setPosts(old => old.map(post => {
       if (post.id !== id) return post;
       const previous = post.vote ?? 0;
-      const selected = previous === direction ? 0 : direction;
+      const selected = previous === 1 ? 0 : 1;
       return { ...post, vote: selected, likes: post.likes - previous + selected };
     }));
   };
@@ -762,6 +769,10 @@ export default function CommunityTab() {
   const renderPost = (post: Post) => {
     const [place, time] = post.handle.split(" · ");
     const title = post.title ?? post.text;
+    const liked = post.vote === 1;
+    const commentCount = post.comments.length;
+    const saved = savedPostIds?.includes(post.id) ?? false;
+    const loadingSaved = savedPostIds === undefined;
     return (
       <View key={post.id} style={[styles.post, { backgroundColor: colors.card, borderColor: colors.line }]}>
         <View style={styles.postHeader}>
@@ -789,26 +800,44 @@ export default function CommunityTab() {
         )}
         {post.videoUri && <View style={styles.postMedia}><PostVideo uri={post.videoUri} height={350} /></View>}
         <View style={[styles.postActions, { borderTopColor: colors.line }]}>
-          <View style={[styles.votes, { backgroundColor: colors.raised }]}>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Upvote post by ${post.name}`}
-              accessibilityState={{ selected: post.vote === 1 }} onPress={() => vote(post.id, 1)} style={styles.vote}>
-              <Icon name={post.vote === 1 ? "arrow-up-circle" : "arrow-up-outline"} size={18} color={post.vote === 1 ? colors.mint : colors.text} />
-            </Pressable>
-            <Text style={styles.actionLabel}>{post.likes}</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Downvote post by ${post.name}`}
-              accessibilityState={{ selected: post.vote === -1 }} onPress={() => vote(post.id, -1)} style={styles.vote}>
-              <Icon name={post.vote === -1 ? "arrow-down-circle" : "arrow-down-outline"} size={18} color={post.vote === -1 ? colors.mint : colors.text} />
-            </Pressable>
-          </View>
-          <Pressable accessibilityRole="button" accessibilityLabel={`View comments on ${post.name}'s post`}
-            onPress={() => setActivePost(post.id)} style={styles.postAction}>
-            <Icon name="chatbubble-outline" size={17} color={colors.mint} />
-            <Text style={styles.actionLabel}>{post.comments.length}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Like post by ${post.name}, ${post.likes} ${post.likes === 1 ? "like" : "likes"}`}
+            accessibilityState={{ selected: liked }}
+            aria-pressed={Platform.OS === "web" ? liked : undefined}
+            onPress={() => toggleLike(post.id)}
+            style={[styles.postAction, styles.countedAction, { backgroundColor: colors.raised }]}
+          >
+            <Icon name={liked ? "heart" : "heart-outline"} size={22} color={liked ? colors.mint : colors.text} />
+            <Text style={styles.actionCount}>{post.likes}</Text>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Share post by ${post.name}`}
-            onPress={() => void sharePost(post)} style={[styles.postAction, styles.shareAction]}>
-            <Icon name="share-social-outline" size={17} />
-            <Text style={styles.actionLabel}>Share</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Save post by ${post.name}`}
+            accessibilityState={{ selected: saved, disabled: loadingSaved }}
+            aria-pressed={Platform.OS === "web" ? saved : undefined}
+            disabled={loadingSaved}
+            onPress={() => toggleSavedPost(post.id)}
+            style={[styles.postAction, { backgroundColor: colors.raised, opacity: loadingSaved ? 0.55 : 1 }]}
+          >
+            <Icon name={saved ? "bookmark" : "bookmark-outline"} size={22} color={saved ? colors.mint : colors.text} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`View comments on ${post.name}'s post, ${commentCount} ${commentCount === 1 ? "comment" : "comments"}`}
+            onPress={() => setActivePost(post.id)}
+            style={[styles.postAction, styles.countedAction, { backgroundColor: colors.raised }]}
+          >
+            <Icon name="chatbubble-outline" size={19} color={colors.text} />
+            <Text style={styles.actionCount}>{commentCount}</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Share post by ${post.name}`}
+            onPress={() => void sharePost(post)}
+            style={[styles.postAction, { backgroundColor: colors.raised }]}
+          >
+            <Icon name="share-social-outline" size={21} color={colors.text} />
           </Pressable>
         </View>
       </View>
@@ -954,7 +983,7 @@ export default function CommunityTab() {
                   void pickPhoto()
                 }
                 disabled={pickingMedia}
-                style={styles.mediaOption}
+                style={[styles.mediaOption, { backgroundColor: colors.card }]}
               >
                 <Icon
                   name="images-outline"
@@ -976,7 +1005,7 @@ export default function CommunityTab() {
                   void pickVideo()
                 }
                 disabled={pickingMedia}
-                style={styles.mediaOption}
+                style={[styles.mediaOption, { backgroundColor: colors.card }]}
               >
                 <Icon
                   name="videocam-outline"
@@ -998,7 +1027,7 @@ export default function CommunityTab() {
                   void takePhoto()
                 }
                 disabled={pickingMedia}
-                style={styles.mediaOption}
+                style={[styles.mediaOption, { backgroundColor: colors.card }]}
               >
                 <Icon
                   name="camera-outline"
@@ -1033,7 +1062,7 @@ export default function CommunityTab() {
 
             {photo && (
 
-              <View style={styles.mediaPreview}>
+              <View style={[styles.mediaPreview, { backgroundColor: colors.card }]}>
 
                 <View style={styles.previewHeader}>
 
@@ -1071,7 +1100,7 @@ export default function CommunityTab() {
 
             {video && (
 
-              <View style={styles.mediaPreview}>
+              <View style={[styles.mediaPreview, { backgroundColor: colors.card }]}>
 
                 <View style={styles.previewHeader}>
 
@@ -1106,7 +1135,7 @@ export default function CommunityTab() {
 
             {!photo && !video && (
 
-              <View style={styles.emptyMedia}>
+              <View style={[styles.emptyMedia, { backgroundColor: colors.card }]}>
 
                 <Icon
                   name="images-outline"
@@ -1129,7 +1158,7 @@ export default function CommunityTab() {
 
             {/* CAPTION */}
 
-            <View style={styles.captionSection}>
+            <View style={[styles.captionSection, { backgroundColor: colors.card }]}>
 
               <Text style={styles.sectionTitle}>
                 Caption
@@ -1139,10 +1168,10 @@ export default function CommunityTab() {
                 value={draft}
                 onChangeText={setDraft}
                 placeholder="Share something about your farm..."
-                placeholderTextColor={C.muted}
+                placeholderTextColor={colors.muted}
                 multiline
                 maxLength={2200}
-                style={styles.captionInput}
+                style={[styles.captionInput, { color: colors.text }]}
                 textAlignVertical="top"
               />
 
@@ -1196,7 +1225,7 @@ export default function CommunityTab() {
 
     if (screen === "discover") {
       return (
-        <View style={styles.discoverScreen}>
+        <View style={[styles.discoverScreen, { backgroundColor: colors.bg }]}>
 
           {/* HEADER */}
 
@@ -1218,7 +1247,7 @@ export default function CommunityTab() {
 
           {/* SEARCH */}
 
-          <View style={styles.searchBox}>
+          <View style={[styles.searchBox, { backgroundColor: colors.raised }]}>
 
             <Icon
               name="search-outline"
@@ -1230,8 +1259,8 @@ export default function CommunityTab() {
               value={farmerSearch}
               onChangeText={setFarmerSearch}
               placeholder="Search farmers..."
-              placeholderTextColor={C.muted}
-              style={styles.searchInput}
+              placeholderTextColor={colors.muted}
+              style={[styles.searchInput, { color: colors.text }]}
               autoCapitalize="none"
               autoCorrect={false}
             />
@@ -1330,7 +1359,7 @@ export default function CommunityTab() {
                         styles.followButton,
 
                         isFollowing &&
-                          styles.followingButton,
+                          [styles.followingButton, { backgroundColor: colors.raised }],
                       ]}
                       onPress={() =>
                         toggleFollow(
@@ -1338,7 +1367,7 @@ export default function CommunityTab() {
                         )
                       }
                     >
-                      <Text style={styles.followText}>
+                      <Text style={[styles.followText, { color: isFollowing ? colors.text : "#FFFFFF" }]}>
                         {isFollowing
                           ? "Following"
                           : "Follow"}
@@ -1394,7 +1423,7 @@ export default function CommunityTab() {
 
       return (
         <ScrollView
-          style={styles.farmerProfile}
+          style={[styles.farmerProfile, { backgroundColor: colors.bg }]}
           showsVerticalScrollIndicator={false}
         >
 
@@ -1506,7 +1535,7 @@ export default function CommunityTab() {
               styles.profileFollowButton,
 
               isFollowing &&
-                styles.followingButton,
+                [styles.followingButton, { backgroundColor: colors.raised }],
             ]}
             onPress={() =>
               toggleFollow(
@@ -1514,7 +1543,7 @@ export default function CommunityTab() {
               )
             }
           >
-            <Text style={styles.followText}>
+            <Text style={[styles.followText, { color: isFollowing ? colors.text : "#FFFFFF" }]}>
               {isFollowing
                 ? "Following"
                 : "Follow"}
@@ -1548,7 +1577,7 @@ export default function CommunityTab() {
                   key={post.id}
                   accessibilityRole="button"
                   accessibilityLabel="View farmer post"
-                  style={styles.profileGridItem}
+                  style={[styles.profileGridItem, { backgroundColor: colors.raised }]}
                   onPress={() =>
                     setActivePost(post.id)
                   }
@@ -1566,7 +1595,7 @@ export default function CommunityTab() {
 
                   ) : post.videoUri ? (
 
-                    <View style={styles.videoGridTile}>
+                    <View style={[styles.videoGridTile, { backgroundColor: colors.raised }]}>
 
                       <Icon
                         name="play-circle-outline"
@@ -1655,8 +1684,8 @@ export default function CommunityTab() {
             </Pressable>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>
-            {["All Posts", "Crop Issues", "Animal Health", "Market"].map(item => <Pressable key={item} accessibilityRole="button"
-              accessibilityState={{ selected: topic === item }} onPress={() => setTopic(item)}
+            {communityTopics.map(item => <Pressable key={item} accessibilityRole="button" accessibilityLabel={item}
+              accessibilityState={{ selected: topic === item }} onPress={() => setTopicOverride({ defaultTopic: defaultFeedTopic, topic: item })}
               style={[styles.filterChip, { backgroundColor: topic === item ? colors.mint : colors.raised }]}>
               <Text style={{ fontSize: 11, fontWeight: "700", color: topic === item ? colors.bg : colors.text }}>{item}</Text>
             </Pressable>)}
@@ -1664,7 +1693,11 @@ export default function CommunityTab() {
         </View>
         {!!shareNotice && <Text accessibilityLiveRegion="polite" style={[s.small, styles.feedNotice]}>{shareNotice}</Text>}
         <View style={styles.feedPosts}>{visiblePosts.map(renderPost)}</View>
-        {posts.length > 0 && visiblePosts.length === 0 && <Text style={{ padding: 20, color: colors.muted }}>No discussions match your search.</Text>}
+        {posts.length > 0 && visiblePosts.length === 0 && (
+          <Text style={{ padding: 20, color: colors.muted }}>
+            {topic === "Saved" && !discussionQuery.trim() ? "No saved posts yet." : "No discussions match your search."}
+          </Text>
+        )}
         {/* EMPTY FEED */}
 
         {posts.length === 0 && (
@@ -1712,7 +1745,7 @@ export default function CommunityTab() {
   ===================================================== */
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.card }]}>
+    <View style={[styles.container, { backgroundColor: colors.bg }]}>
 
       {renderScreen()}
 
@@ -1720,66 +1753,41 @@ export default function CommunityTab() {
           COMMENTS
       ================================================= */}
 
-      {postOptions && <Sheet visible title="Post options" onClose={() => setPostOptions(undefined)}>
-        <Button title="Share post" icon="share-social-outline" secondary onPress={() => {
-          setPostOptions(undefined);
-          void sharePost(postOptions);
-        }} />
-        <Button title="Ask Expert" icon="sparkles-outline" onPress={() => {
-          const agent = postOptions.tag === "Animal Health" ? "animal" : "crop";
-          const sessionId = createSession(agent, postOptions.text, buildCareReply(agent));
-          setPostOptions(undefined);
-          router.push({ pathname: "/chat-conversation", params: { sessionId } });
-        }} />
-      </Sheet>}
       <Sheet
-        visible={!!selectedPost}
-        title="Comments"
+        visible={!!postOptions || !!selectedPost}
+        title={postOptions ? "Post options" : "Comments"}
         onClose={() => {
+          setPostOptions(undefined);
           setActivePost(undefined);
-
           setComment("");
         }}
       >
-
-        {selectedPost?.comments.map(
-          (text, i) => (
-
-            <View
-              key={i}
-              style={s.card}
-            >
-
-              <Text style={s.text}>
-                {text}
-              </Text>
-
-            </View>
-
-          )
+        {postOptions && (
+          <>
+            <Button title="Share post" icon="share-social-outline" secondary onPress={() => {
+              setPostOptions(undefined);
+              void sharePost(postOptions);
+            }} />
+            <Button title="Ask Expert" icon="sparkles-outline" onPress={() => {
+              const agent = postOptions.tag === "Animal Health" ? "animal" : "crop";
+              const sessionId = createSession(agent, postOptions.text, buildCareReply(agent));
+              setPostOptions(undefined);
+              router.push({ pathname: "/chat-conversation", params: { sessionId } });
+            }} />
+          </>
         )}
-
-        {!selectedPost?.comments.length && (
-
-          <Text style={s.small}>
-            Start the conversation.
-          </Text>
-
+        {selectedPost && (
+          <>
+            {selectedPost.comments.map((text, index) => (
+              <View key={index} style={s.card}>
+                <Text style={s.text}>{text}</Text>
+              </View>
+            ))}
+            {selectedPost.comments.length === 0 && <Text style={s.small}>Start the conversation.</Text>}
+            <Field label="Your comment" value={comment} onChangeText={setComment} placeholder="Add a comment..." />
+            <Button title="Post comment" disabled={!comment.trim()} onPress={addComment} />
+          </>
         )}
-
-        <Field
-          label="Your comment"
-          value={comment}
-          onChangeText={setComment}
-          placeholder="Add a comment..."
-        />
-
-        <Button
-          title="Post comment"
-          disabled={!comment.trim()}
-          onPress={addComment}
-        />
-
       </Sheet>
 
       {/* ================================================
@@ -2070,11 +2078,9 @@ const styles = StyleSheet.create({
   postMedia: { borderRadius: 13, overflow: "hidden" },
   videoContainer: { width: "100%", backgroundColor: "#000000", overflow: "hidden" },
   postActions: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 10, paddingTop: 7, borderTopWidth: StyleSheet.hairlineWidth },
-  votes: { flexDirection: "row", alignItems: "center", borderRadius: 12 },
-  vote: { minHeight: 42, width: 39, alignItems: "center", justifyContent: "center" },
-  postAction: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 42, paddingHorizontal: 4 },
-  shareAction: { marginLeft: "auto" },
-  actionLabel: { color: C.text, fontWeight: "700", fontSize: 12 },
+  postAction: { alignItems: "center", justifyContent: "center", width: 44, height: 44, borderRadius: 12 },
+  countedAction: { flexDirection: "row", width: "auto", minWidth: 44, paddingHorizontal: 10, gap: 6 },
+  actionCount: { fontSize: 12, fontWeight: "700" },
 
   /* =====================================================
      POST EDITOR

@@ -1,7 +1,7 @@
 import { Icon, Text, type IconName } from "@/components/agro/ui";
 import { FloraPageHeader } from "@/components/flora-page-header";
 import { useLanguage } from "@/contexts/language-context";
-import { useTheme } from "@/contexts/theme-context";
+import { darkNavigationIconColor, useTheme } from "@/contexts/theme-context";
 import { FloraLogo } from "@/components/flora-logo";
 import { Tabs } from "expo-router";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
@@ -23,7 +23,8 @@ const sections: { name: string; title: string; detail: string; icon?: IconName }
 ];
 
 function FarmTabBar({ state, emitter, navigateToTab }: FarmTabBarProps) {
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
+  const dark = mode === "dark";
   const { tr } = useLanguage();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -36,7 +37,8 @@ function FarmTabBar({ state, emitter, navigateToTab }: FarmTabBarProps) {
           const route = state.routes.find(item => item.name === section.name);
           if (!route) return null;
           const selected = activeName === section.name;
-          const color = selected ? colors.mint : colors.muted;
+          const labelColor = dark ? "#FFFFFF" : selected ? colors.mint : colors.muted;
+          const iconColor = dark ? darkNavigationIconColor : labelColor;
           return (
             <Pressable
               key={route.key}
@@ -50,14 +52,14 @@ function FarmTabBar({ state, emitter, navigateToTab }: FarmTabBarProps) {
               onLongPress={() => emitter.emit({ type: "tabLongPress", target: route.key })}
               style={styles.tab}
             >
-              <View style={styles.tabIcon}>
+              <View style={[styles.tabIcon, dark && selected && [styles.tabIconSelected, { backgroundColor: colors.line }]]}>
                 {section.icon ? (
-                  <Icon name={selected ? section.icon.replace("-outline", "") as IconName : section.icon} size={compact ? 19 : 22} color={color} />
+                  <Icon name={selected ? section.icon.replace("-outline", "") as IconName : section.icon} size={compact ? 19 : 22} color={iconColor} />
                 ) : (
-                  <FloraLogo />
+                  <FloraLogo tintColor={dark ? iconColor : undefined} />
                 )}
               </View>
-              <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.tabLabel, { color, fontSize: compact ? 8 : 9, fontWeight: selected ? "700" : "500" }]}>{tr(section.title)}</Text>
+              <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} style={[styles.tabLabel, { color: labelColor, fontSize: compact ? 8 : 9, fontWeight: selected ? "700" : "500" }]}>{tr(section.title)}</Text>
             </Pressable>
           );
         })}
@@ -92,6 +94,7 @@ const styles = StyleSheet.create({
   tabGrid: { flexDirection: "row", paddingTop: 6 },
   tab: { flex: 1, minWidth: 0, minHeight: 64, paddingHorizontal: 1, paddingVertical: 6, alignItems: "center", justifyContent: "center", gap: 5 },
   tabIcon: { width: 26, height: 22, alignItems: "center", justifyContent: "center" },
+  tabIconSelected: { width: 38, borderRadius: 11 },
   tabLabel: { height: 24, lineHeight: 12, textAlign: "center", alignSelf: "stretch" },
 
 });

@@ -1,4 +1,5 @@
 import { AccountPage } from "@/components/agro/account-page";
+import { ListingPhotoPicker } from "@/components/agro/listing-photo-picker";
 import { Button, C, Card, Field, Icon, Label, Pill, Sheet, Text, s } from "@/components/agro/ui";
 import { imageSource, photos, productCategories, useAgro } from "@/contexts/agro-context";
 import { useTheme } from "@/contexts/theme-context";
@@ -8,7 +9,9 @@ import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 export default function MyShopScreen() {
   const { colors } = useTheme();
-  const { products, setProducts, profile } = useAgro();
+  const { products, setProducts, profile, shopPhotoUri, setShopPhotoUri } = useAgro();
+  const [showShopPhoto, setShowShopPhoto] = useState(false);
+  const [shopPhotoDraft, setShopPhotoDraft] = useState<string>();
   const [showListing, setShowListing] = useState(false);
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
@@ -85,16 +88,21 @@ export default function MyShopScreen() {
       <Card>
         <Label>FARMER DASHBOARD</Label>
         <Text style={s.title}>{profile.name}&apos;s Shop</Text>
+        {shopPhotoUri && <Image source={{ uri: shopPhotoUri }} style={styles.shopPhoto} accessibilityLabel="Shop photo" />}
+        <Button title={shopPhotoUri ? "Edit shop photo" : "Add shop photo"} icon="image-outline" onPress={() => {
+          setShopPhotoDraft(shopPhotoUri);
+          setShowShopPhoto(true);
+        }} />
         <View style={styles.statsRow}>
-          <View style={styles.stat}>
+          <View style={[styles.stat, { backgroundColor: colors.raised }]}>
             <Text style={[styles.statValue, { color: colors.mint }]}>{myListings.length}</Text>
             <Text style={s.small}>Listings</Text>
           </View>
-          <View style={styles.stat}>
+          <View style={[styles.stat, { backgroundColor: colors.raised }]}>
             <Text style={[styles.statValue, { color: colors.mint }]}>{itemsSold}</Text>
             <Text style={s.small}>Items sold</Text>
           </View>
-          <View style={styles.stat}>
+          <View style={[styles.stat, { backgroundColor: colors.raised }]}>
             <Text style={[styles.statValue, { color: colors.mint }]}>KES {revenue.toFixed(2)}</Text>
             <Text style={s.small}>Revenue</Text>
           </View>
@@ -154,6 +162,16 @@ export default function MyShopScreen() {
           </Card>
         );
       })}
+
+      {showShopPhoto && (
+        <Sheet visible title="Shop photo" onClose={() => setShowShopPhoto(false)}>
+          <ListingPhotoPicker label="Shop photo" uri={shopPhotoDraft} primaryAction onChange={setShopPhotoDraft} />
+          <Button title="Save shop photo" icon="checkmark-outline" onPress={() => {
+            setShopPhotoUri(shopPhotoDraft);
+            setShowShopPhoto(false);
+          }} />
+        </Sheet>
+      )}
 
       <Sheet visible={showListing} title="Create a listing" onClose={() => setShowListing(false)}>
         <Text style={[s.small, { marginTop: 8 }]}>Product photo</Text>
@@ -227,6 +245,7 @@ export default function MyShopScreen() {
 }
 
 const styles = StyleSheet.create({
+  shopPhoto: { width: "100%", height: 160, borderRadius: 12 },
   imagePicker: {
     height: 170,
     borderRadius: 14,
@@ -255,7 +274,6 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     padding: 12,
-    backgroundColor: "#1E3A2C",
     borderRadius: 12,
   },
   statValue: { color: C.mint, fontSize: 20, fontWeight: "800" },

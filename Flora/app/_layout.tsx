@@ -30,6 +30,7 @@ export default function RootLayout() {
               <Stack.Screen name="chat-history" options={{ title: "Chat history" }} />
               <Stack.Screen name="my-vets" options={{ title: "My Vets" }} />
               <Stack.Screen name="my-shop" options={{ title: "My Shop" }} />
+              <Stack.Screen name="farmer-shop" options={{ title: "Farmer's shop" }} />
               <Stack.Screen name="settings" options={{ title: "Settings" }} />
               <Stack.Screen name="plugins" options={{ title: "Plugins" }} />
               <Stack.Screen name="farms" options={{ title: "Your farms" }} />

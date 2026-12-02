@@ -1,65 +1,38 @@
 import { Icon, Text } from "@/components/agro/ui";
 import { imageSource, type Product } from "@/contexts/agro-context";
 import { useTheme } from "@/contexts/theme-context";
-import { useIsFocused } from "expo-router";
 import { type ComponentRef, useEffect, useRef, useState } from "react";
-import { AccessibilityInfo, ImageBackground, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, View } from "react-native";
 
-type Props = { products: Product[]; onSelect: (product: Product) => void; blocked: boolean };
+type Props = {
+  products: Product[];
+  onSelect: (product: Product) => void;
+};
 
-const rotationInterval = 5000;
+const photoHeight = 156;
+const arrowSize = 44;
 
-export default function MarketplaceCarousel({ products, onSelect, blocked }: Props) {
+export default function MarketplaceCarousel({ products, onSelect }: Props) {
   const { colors } = useTheme();
-  const focused = useIsFocused();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const active = useRef(0);
   const [index, setIndex] = useState(0);
   const [width, setWidth] = useState(0);
-  const [reduceMotion, setReduceMotion] = useState(true);
-  const [paused, setPaused] = useState(false);
-  const [hovered, setHovered] = useState(false);
-  const [touching, setTouching] = useState(false);
-  const canRotate = products.length > 1 && !reduceMotion;
-
-  useEffect(() => {
-    let mounted = true;
-    function updatePreference(enabled: boolean) {
-      if (mounted) setReduceMotion(enabled);
-    }
-    const subscription = AccessibilityInfo.addEventListener("reduceMotionChanged", updatePreference);
-    void AccessibilityInfo.isReduceMotionEnabled().then(updatePreference, () => {});
-    return () => {
-      mounted = false;
-      subscription?.remove();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!width || !focused || !canRotate || blocked || paused || hovered || touching) return;
-    const timer = setTimeout(() => {
-      const next = (index + 1) % products.length;
-      scroll.current?.scrollTo({ x: width * next, animated: next !== 0 });
-    }, rotationInterval);
-    return () => clearTimeout(timer);
-  }, [blocked, canRotate, focused, hovered, index, paused, products.length, touching, width]);
 
   useEffect(() => {
     if (width) scroll.current?.scrollTo({ x: width * active.current, animated: false });
   }, [width]);
 
   function moveTo(next: number) {
-    if (!width || next < 0 || next >= products.length) return;
-    scroll.current?.scrollTo({ x: width * next, animated: !reduceMotion });
+    scroll.current?.scrollTo({ x: width * next, animated: false });
   }
 
   return (
     <View style={styles.section}>
+      <Text accessibilityRole="header" style={styles.title}>From our farmers</Text>
       <View
         style={[styles.viewport, { backgroundColor: colors.card }]}
         onLayout={event => setWidth(event.nativeEvent.layout.width)}
-        onPointerEnter={event => { if (event.nativeEvent.pointerType === "mouse") setHovered(true); }}
-        onPointerLeave={event => { if (event.nativeEvent.pointerType === "mouse") setHovered(false); }}
       >
         {width > 0 && (
           <ScrollView
@@ -68,9 +41,6 @@ export default function MarketplaceCarousel({ products, onSelect, blocked }: Pro
             pagingEnabled
             showsHorizontalScrollIndicator={false}
             scrollEventThrottle={32}
-            onTouchStart={() => setTouching(true)}
-            onTouchEnd={() => setTouching(false)}
-            onTouchCancel={() => setTouching(false)}
             onScroll={event => {
               const next = Math.min(products.length - 1, Math.max(0, Math.round(event.nativeEvent.contentOffset.x / width)));
               if (next === active.current) return;
@@ -86,59 +56,43 @@ export default function MarketplaceCarousel({ products, onSelect, blocked }: Pro
                   onPress={() => onSelect(product)}
                   style={styles.slide}
                 >
-                  <ImageBackground
+                  <Image
                     source={product.imageUri ? { uri: product.imageUri } : imageSource(product.photo)}
                     style={styles.slidePhoto}
-                    imageStyle={styles.slideImage}
-                  >
-                    <View style={styles.caption}>
-                      <View style={styles.captionTitle}>
-                        <Text numberOfLines={2} style={styles.productName}>{product.name}</Text>
-                        <Text numberOfLines={2} style={styles.seller}>{product.seller}</Text>
-                      </View>
-                      <Text style={styles.price}>KES {product.price.toFixed(2)}</Text>
+                  />
+                  <View style={styles.caption}>
+                    <View style={styles.captionTitle}>
+                      <Text numberOfLines={2} style={styles.productName}>{product.name}</Text>
+                      <Text numberOfLines={2} style={styles.seller}>{product.seller}</Text>
                     </View>
-                  </ImageBackground>
+                    <Text style={styles.price}>KES {product.price.toFixed(2)}</Text>
+                  </View>
                 </Pressable>
               </View>
             ))}
           </ScrollView>
         )}
-        <View pointerEvents="box-none" style={styles.overlay}>
-          <View pointerEvents="none" style={styles.heading}>
-            <Text accessibilityRole="header" style={styles.title}>From our farmers</Text>
-          </View>
-          {products.length > 1 && (
-            <View pointerEvents="box-none" style={styles.controls}>
-              {canRotate && (
+        {width > 0 && products.length > 1 && (
+          <View pointerEvents="box-none" style={styles.controls}>
+            {([-1, 1] as const).map(direction => {
+              const next = index + direction;
+              const disabled = next < 0 || next >= products.length;
+              return (
                 <Pressable
+                  key={direction}
                   accessibilityRole="button"
-                  accessibilityLabel={paused ? "Play carousel" : "Pause carousel"}
-                  onPress={() => setPaused(value => !value)}
-                  style={styles.arrow}
+                  accessibilityLabel={direction === -1 ? "Previous featured product" : "Next featured product"}
+                  accessibilityState={{ disabled }}
+                  disabled={disabled}
+                  onPress={() => moveTo(next)}
+                  style={[styles.arrow, disabled && styles.disabled]}
                 >
-                  <Icon name={paused ? "play" : "pause"} color="#FFFFFF" size={17} />
+                  <Icon name={direction === -1 ? "chevron-back" : "chevron-forward"} color="#FFFFFF" size={19} />
                 </Pressable>
-              )}
-              {([-1, 1] as const).map(direction => {
-                const next = index + direction;
-                const disabled = next < 0 || next >= products.length;
-                return (
-                  <Pressable
-                    key={direction}
-                    accessibilityRole="button"
-                    accessibilityLabel={direction === -1 ? "Previous featured product" : "Next featured product"}
-                    disabled={disabled}
-                    onPress={() => moveTo(next)}
-                    style={[styles.arrow, disabled && styles.disabled]}
-                  >
-                    <Icon name={direction === -1 ? "chevron-back" : "chevron-forward"} color="#FFFFFF" size={19} />
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
-        </View>
+              );
+            })}
+          </View>
+        )}
       </View>
       {products.length > 1 && (
         <View style={styles.dots} accessible accessibilityLabel={`Featured product ${index + 1} of ${products.length}`}>
@@ -153,26 +107,24 @@ export default function MarketplaceCarousel({ products, onSelect, blocked }: Pro
 
 const styles = StyleSheet.create({
   section: { gap: 8 },
-  overlay: {
-    position: "absolute", top: 0, left: 0, right: 0,
-    flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 6, padding: 8,
+  title: { fontSize: 16, fontWeight: "800" },
+  controls: {
+    position: "absolute", top: (photoHeight - arrowSize) / 2, left: 8, right: 8,
+    flexDirection: "row", justifyContent: "space-between",
   },
-  heading: { flexShrink: 1, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 9, backgroundColor: "rgba(10, 30, 18, 0.88)" },
-  title: { color: "#FFFFFF", fontSize: 14, fontWeight: "800" },
-  controls: { flexDirection: "row", gap: 4 },
-  arrow: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(10, 30, 18, 0.88)" },
+  arrow: { width: arrowSize, height: arrowSize, borderRadius: arrowSize / 2, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(10, 30, 18, 0.88)" },
   disabled: { opacity: 0.55 },
-  viewport: { height: 208, borderRadius: 16, overflow: "hidden" },
-  slide: { height: 208 },
-  slideImage: { width: "100%", height: "100%" },
-  slidePhoto: { flex: 1, justifyContent: "flex-end", backgroundColor: "#213C2A" },
+  viewport: { minHeight: 208, borderRadius: 16, overflow: "hidden" },
+  slide: { flexGrow: 1 },
+  slidePhoto: { height: photoHeight, backgroundColor: "#213C2A" },
   caption: {
+    flexGrow: 1,
     flexDirection: "row",
-    alignItems: "flex-end",
+    alignItems: "flex-start",
     justifyContent: "space-between",
     gap: 12,
     padding: 14,
-    backgroundColor: "rgba(10, 30, 18, 0.9)",
+    backgroundColor: "#142F21",
   },
   captionTitle: { flex: 1, gap: 2 },
   productName: { color: "#FFFFFF", fontSize: 17, fontWeight: "800" },

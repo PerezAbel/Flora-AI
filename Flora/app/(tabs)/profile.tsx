@@ -1,8 +1,9 @@
 import { AccountPage } from "@/components/agro/account-page";
 import { clearSession } from '@/services/api';
 import { ProfileSettings } from "@/components/agro/profile-settings";
+import { farmerAvatarImages } from "@/constants/farmer-avatars";
 import { Text } from "@/components/agro/ui";
-import { imageSource, avatar, useAgro } from "@/contexts/agro-context";
+import { useAgro } from "@/contexts/agro-context";
 import { useState } from "react";
 import {
   Image,
@@ -25,12 +26,13 @@ import {
 } from "@/components/agro/ui";
 
 export default function ProfileTab() {
-  const { profile, setProfile } =
+  const { profile, setProfile, profileAvatar, setProfileAvatar } =
     useAgro();
   const { colors } = useTheme();
   const { scanHistory } = useAgentData();
   const [edit, setEdit] = useState(false);
   const [draft, setDraft] = useState(profile);
+  const [draftAvatar, setDraftAvatar] = useState(profileAvatar);
   const [panel, setPanel] = useState<string>();
   const settings: { title: string; icon: IconName }[] = [
     { title: "Appearance & Settings", icon: "color-palette-outline" },
@@ -43,15 +45,20 @@ export default function ProfileTab() {
   ];
   return (
     <AccountPage>
-      <View style={{ flexDirection: "row", 
-        alignItems: "center", 
-        gap: 12, 
-        padding: 16, 
-        backgroundColor: "#1C6035" }}>
-      <Image source={imageSource(avatar(12))} style={{ width: 52, height: 52, borderRadius: 26 }} />
-      <View style={{ flex: 1 }}><Text style={{ 
-        color: "#FFFFFF", fontFamily: 
-        "serif", fontSize: 21, fontWeight: "700" }}>{profile.name}</Text><Text style={{ color: "#D0E4D4", fontSize: 11 }}>{profile.location}</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Edit profile" onPress={() => { setDraft(profile); setEdit(true); }}><Icon name="create-outline" color="#FFFFFF" /></Pressable></View>
+      <View style={styles.profileHeader}>
+        <Image source={farmerAvatarImages[profileAvatar]} style={styles.profileAvatar} accessible={false} />
+        <View style={styles.profileDetails}>
+          <Text style={styles.profileName}>{profile.name}</Text>
+          <Text style={styles.profileLocation}>{profile.location}</Text>
+        </View>
+        <Pressable accessibilityRole="button" accessibilityLabel="Edit profile" style={styles.editButton} onPress={() => {
+          setDraft(profile);
+          setDraftAvatar(profileAvatar);
+          setEdit(true);
+        }}>
+          <Icon name="create-outline" color="#FFFFFF" />
+        </Pressable>
+      </View>
       <ProfileSettings />
       <Text style={s.sectionTitle}>Account</Text>
       <View style={[styles.group, { backgroundColor: colors.card }]}>
@@ -82,15 +89,27 @@ export default function ProfileTab() {
         <Text style={{ color: colors.orange, fontWeight: "700" }}>Sign Out</Text>
       </Pressable>
       <Sheet visible={edit} title="Edit profile" onClose={() => setEdit(false)}>
+        <View style={styles.avatarField} accessibilityRole="radiogroup" accessibilityLabel="Farmer avatar">
+          <Text style={s.small}>Farmer avatar</Text>
+          <View style={styles.avatarOptions}>
+            {([{ id: "female", label: "Female farmer" }, { id: "male", label: "Male farmer" }] as const).map(({ id, label }) => {
+              const selected = draftAvatar === id;
+              return (
+                <Pressable key={id} accessibilityRole="radio" accessibilityLabel={label} aria-checked={selected} accessibilityState={{ checked: selected }}
+                  onPress={() => setDraftAvatar(id)}
+                  style={[styles.avatarOption, { borderColor: selected ? colors.mint : colors.line, backgroundColor: selected ? colors.raised : colors.card }]}>
+                  <Image source={farmerAvatarImages[id]} style={styles.optionPortrait} accessible={false} />
+                  <Text style={s.small}>{label}</Text>
+                  {selected && <View style={styles.avatarCheck}><Icon name="checkmark-circle" size={18} /></View>}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
         <Field
           label="Name"
           value={draft.name}
           onChangeText={(name) => setDraft({ ...draft, name })}
-        />
-        <Field
-          label="Handle"
-          value={draft.handle}
-          onChangeText={(handle) => setDraft({ ...draft, handle })}
         />
         <Field
           label="Location"
@@ -98,17 +117,18 @@ export default function ProfileTab() {
           onChangeText={(location) => setDraft({ ...draft, location })}
         />
         <Field
-          label="Bio"
-          value={draft.bio}
-          onChangeText={(bio) => setDraft({ ...draft, bio })}
+          label="Description"
+          value={draft.description}
+          onChangeText={(description) => setDraft({ ...draft, description })}
           multiline
         />
-        <Text style={s.small}>Changes are saved for this preview session.</Text>
+        <Text style={s.small}>Changes to your name, location and description are saved for this preview session.</Text>
         <Button
           title="Save changes"
           disabled={!draft.name.trim()}
           onPress={() => {
             setProfile(draft);
+            setProfileAvatar(draftAvatar);
             setEdit(false);
           }}
         />
@@ -195,6 +215,17 @@ export default function ProfileTab() {
   );
 }
 const styles = StyleSheet.create({
+  profileHeader: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, backgroundColor: "#1C6035" },
+  profileAvatar: { width: 52, height: 52, borderRadius: 26 },
+  profileDetails: { flex: 1 },
+  profileName: { color: "#FFFFFF", fontFamily: "serif", fontSize: 21, fontWeight: "700" },
+  profileLocation: { color: "#D0E4D4", fontSize: 11 },
+  editButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  avatarField: { gap: 8 },
+  avatarOptions: { flexDirection: "row", gap: 10 },
+  avatarOption: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8, padding: 10, borderRadius: 12, borderWidth: 1 },
+  optionPortrait: { width: 56, height: 56, borderRadius: 28 },
+  avatarCheck: { position: "absolute", top: 7, right: 7 },
   cover: {
     height: 125,
     backgroundColor: C.card,

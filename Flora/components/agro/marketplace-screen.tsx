@@ -28,16 +28,21 @@ import { useTheme } from "@/contexts/theme-context";
 
 const categories = ["All", ...productCategories];
 
-export default function MarketplaceScreen() {
+export default function MarketplaceScreen({ seller }: { seller?: string } = {}) {
   const { colors } = useTheme();
-  const { products, cart, setCart } = useAgro();
+  const { products, cart, setCart, shopPhotoUri } = useAgro();
   const [category, setCategory] = useState("All");
   const [query, setQuery] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [showCart, setShowCart] = useState(false);
   const [detail, setDetail] = useState<Product>();
 
-  const visible = products.filter(
+  const shopProducts = seller ? products.filter(product => product.seller === seller) : products;
+  const localShopPhoto = seller && shopProducts.some(product => product.id.startsWith("local-")) ? shopPhotoUri : undefined;
+  const availableCategories = seller
+    ? categories.filter(name => name === "All" || shopProducts.some(product => product.category === name))
+    : categories;
+  const visible = shopProducts.filter(
     (p) =>
       (category === "All" || p.category === category) &&
       `${p.name} ${p.seller}`.toLowerCase().includes(query.toLowerCase()),
@@ -48,14 +53,61 @@ export default function MarketplaceScreen() {
     featuredSellers.add(product.seller);
     return true;
   });
-  const featured = (distinctListings.length > 1 ? distinctListings : visible).slice(0, 6);
+  const featured = [...new Set([...distinctListings, ...visible])].slice(0, 10);
+  const productGroups = new Map<string, Product[]>();
+  for (const product of visible) {
+    const group = productGroups.get(product.category);
+    if (group) group.push(product);
+    else productGroups.set(product.category, [product]);
+  }
   const total = products.reduce(
     (sum, p) => sum + p.price * (cart[p.id] ?? 0),
     0,
   );
   const count = Object.values(cart).reduce((a, b) => a + b, 0);
+  const cartCount = `${count} ${count === 1 ? "item" : "items"}`;
   const add = (p: Product) =>
     setCart((old) => ({ ...old, [p.id]: (old[p.id] ?? 0) + 1 }));
+  const visitShop = (product: Product) => {
+    setDetail(undefined);
+    router.push({ pathname: "/farmer-shop", params: { seller: product.seller } });
+  };
+
+  const renderActions = (product: Product) => {
+    const quantity = cart[product.id] ?? 0;
+    return (
+      <View style={styles.productActions}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Add ${product.name} to cart`}
+          accessibilityHint={quantity > 0 ? `${quantity} in cart` : undefined}
+          onPress={() => add(product)}
+          style={({ pressed }) => [styles.productAction, { backgroundColor: colors.mint }, pressed && styles.pressed]}
+        >
+          <Icon name="cart-outline" color={colors.bg} size={14} />
+          <View style={styles.productActionLabel}>
+            <Text style={[styles.productActionText, { color: colors.bg }]}>Add to cart</Text>
+            {quantity > 0 && (
+              <Text accessibilityLiveRegion="polite" style={[styles.cartQuantity, { color: colors.bg }]}>
+                {quantity} in cart
+              </Text>
+            )}
+          </View>
+        </Pressable>
+        {!seller && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Visit shop for ${product.seller}`}
+            onPress={() => visitShop(product)}
+            style={({ pressed }) => [styles.productAction, { backgroundColor: colors.raised }, pressed && styles.pressed]}
+          >
+            <Icon name="storefront-outline" color={colors.mint} size={14} />
+            <Text style={[styles.productActionText, { color: colors.mint }]}>Visit shop</Text>
+          </Pressable>
+        )}
+      </View>
+    );
+  };
 
   const renderProduct = (p: Product) => (
     <View key={p.id} style={[styles.product, { backgroundColor: colors.card, borderColor: colors.line }]}>
@@ -63,65 +115,45 @@ export default function MarketplaceScreen() {
         accessibilityRole="button"
         accessibilityLabel={`View ${p.name}`}
         onPress={() => setDetail(p)}
+        style={styles.productMain}
       >
         <Image
-          source={
-            p.imageUri ? { uri: p.imageUri } : imageSource(p.photo)
-          }
+          source={p.imageUri ? { uri: p.imageUri } : imageSource(p.photo)}
           style={styles.productImage}
         />
-        <Text style={[styles.productBadge, { backgroundColor: colors.raised, color: colors.mint }]}>{p.category}</Text>
-        <View style={{ padding: 12, gap: 4 }}>
-          <Text
-            style={[
-              s.text,
-              { fontWeight: "700", fontSize: 13, lineHeight: 18 },
-            ]}
-          >
-            {p.name}
-          </Text>
-          <Text style={[s.small, { fontSize: 10 }]}>{p.seller}</Text>
-          <Text style={{ color: colors.orange, fontSize: 10 }}>
-            ★ 4.8
+        <View style={styles.productDetails}>
+          <Text style={styles.productName}>{p.name}</Text>
+          <Text style={s.small}>{p.seller}</Text>
+          <Text style={{ color: colors.orange, fontSize: 10 }}>★ 4.8</Text>
+          <Text style={{ color: colors.mint, fontSize: 12, fontWeight: "600" }}>
+            KES {p.price.toFixed(2)}
           </Text>
         </View>
       </Pressable>
-      <View
-        style={[
-          s.between,
-          { paddingHorizontal: 12, paddingBottom: 10 },
-        ]}
-      >
-        <Text
-          style={{ color: colors.mint, fontSize: 12, fontWeight: "600" }}
-        >
-          KES {p.price.toFixed(2)}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Add ${p.name} to cart`}
-          onPress={() => add(p)}
-          style={[styles.add, { backgroundColor: colors.raised }]}
-        >
-          <Icon name="add" size={18} />
-        </Pressable>
-      </View>
+      {renderActions(p)}
     </View>
   );
 
   return (
     <Page>
-      <ImageBackground
-        source={require("@/assets/images/agro/marketplace-welcome.webp")}
-        style={styles.welcome}
-        imageStyle={styles.welcomePhoto}
-      >
-        <View style={styles.welcomeOverlay}>
-          <View style={styles.welcomeLogo}><FloraLogo height={30} /></View>
-          <Text accessibilityRole="header" style={styles.welcomeTitle}>Welcome to Flora Marketplace</Text>
-        </View>
-      </ImageBackground>
-      <View style={s.between}><Text style={s.sectionTitle}>Shopping cart</Text><Pressable accessibilityRole="button" accessibilityLabel={`Cart, ${count} items`} onPress={() => setShowCart(true)} style={styles.cart}><Icon name="cart-outline" size={20} /><Text style={s.small}>{count || ""}</Text></Pressable></View>
+      {seller ? (
+        <>
+          <Text accessibilityRole="header" style={s.title}>{seller}</Text>
+          {localShopPhoto && <Image source={{ uri: localShopPhoto }} style={styles.shopPhoto} accessibilityLabel={`Shop photo for ${seller}`} />}
+        </>
+      ) : (
+        <ImageBackground
+          source={require("@/assets/images/agro/marketplace-welcome.webp")}
+          style={styles.welcome}
+          imageStyle={styles.welcomePhoto}
+        >
+          <View style={styles.welcomeOverlay}>
+            <View style={styles.welcomeLogo}><FloraLogo height={30} /></View>
+            <Text accessibilityRole="header" style={styles.welcomeTitle}>Welcome to Flora Marketplace</Text>
+          </View>
+        </ImageBackground>
+      )}
+      <View style={s.between}><Text style={s.sectionTitle}>Shopping cart</Text><Pressable accessibilityRole="button" accessibilityLabel={`Cart, ${cartCount}`} onPress={() => setShowCart(true)} style={styles.cart}><Icon name="cart-outline" size={20} /><Text style={s.small}>{count || ""}</Text></Pressable></View>
       <View style={{ flexDirection: "row", gap: 8 }}><View style={[styles.search, { flex: 1 }, { backgroundColor: colors.card, borderColor: colors.line }]}>
         <Icon name="search" size={18} color={colors.muted} />
         <TextInput
@@ -143,7 +175,7 @@ export default function MarketplaceScreen() {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ gap: 8 }}
       >
-        {categories.map((c) => (
+        {availableCategories.map((c) => (
           <Pill
             key={c}
             text={c}
@@ -152,19 +184,32 @@ export default function MarketplaceScreen() {
           />
         ))}
       </ScrollView>
-      <View style={styles.grid}>{visible.slice(0, 2).map(renderProduct)}</View>
-      {visible.length >= 2 && (
+      {!seller && featured.length > 0 && (
         <MarketplaceCarousel
           key={featured.map(product => product.id).join(",")}
           products={featured}
           onSelect={setDetail}
-          blocked={showCart || showFilters || Boolean(detail)}
         />
       )}
-      {visible.length > 2 && (
-        <View style={styles.grid}>{visible.slice(2).map(renderProduct)}</View>
-      )}
-      {!visible.length && (
+      {Array.from(productGroups, ([name, listings]) => (
+        <View key={name} style={styles.productGroup}>
+          <Text accessibilityRole="header" style={s.sectionTitle}>{name}</Text>
+          <ScrollView
+            horizontal
+            directionalLockEnabled
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.productRow}
+          >
+            {listings.map(renderProduct)}
+          </ScrollView>
+        </View>
+      ))}
+      {seller && !shopProducts.length ? (
+        <Card>
+          <Text style={s.sectionTitle}>No listings in this shop</Text>
+          <Button title="Browse marketplace" secondary onPress={() => router.replace("/(tabs)/shop")} />
+        </Card>
+      ) : !visible.length && (
         <Card>
           <Text style={s.sectionTitle}>No products found</Text>
           <Text style={s.small}>Try another search or category.</Text>
@@ -178,10 +223,10 @@ export default function MarketplaceScreen() {
           />
         </Card>
       )}
-      <Sheet visible={showFilters} title="Filter produce" onClose={() => setShowFilters(false)}><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{categories.map(item => <Pill key={item} text={item} active={category === item} onPress={() => { setCategory(item); setShowFilters(false); }} />)}</View></Sheet>
+      <Sheet visible={showFilters} title="Filter produce" onClose={() => setShowFilters(false)}><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{availableCategories.map(item => <Pill key={item} text={item} active={category === item} onPress={() => { setCategory(item); setShowFilters(false); }} />)}</View></Sheet>
       <Sheet
         visible={showCart}
-        title={`Your cart · ${count} items`}
+        title={`Your cart · ${cartCount}`}
         onClose={() => setShowCart(false)}
       >
         {products
@@ -262,6 +307,7 @@ export default function MarketplaceScreen() {
                 setShowCart(true);
               }}
             />
+            {!seller && <Button title="Visit shop" icon="storefront-outline" secondary onPress={() => visitShop(detail)} />}
           </>
         )}
       </Sheet>
@@ -269,6 +315,7 @@ export default function MarketplaceScreen() {
   );
 }
 const styles = StyleSheet.create({
+  shopPhoto: { width: "100%", height: 160, borderRadius: 12 },
   welcome: { width: "100%", aspectRatio: 2.5, minHeight: 214, borderRadius: 18, overflow: "hidden", backgroundColor: "#243C2A" },
   welcomePhoto: { width: "100%", height: "100%" },
   welcomeOverlay: { flex: 1, justifyContent: "center", gap: 10, padding: 20, backgroundColor: "rgba(10, 30, 18, 0.33)" },
@@ -284,34 +331,23 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     borderWidth: 1,
   },
-  grid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  productGroup: { gap: 8 },
+  productRow: { gap: 12, paddingBottom: 4 },
   product: {
-    width: "47%",
-    flexGrow: 1,
+    width: 208,
     backgroundColor: C.card,
     borderRadius: 16,
     overflow: "hidden",
-    maxWidth: "49%",
     borderWidth: 1,
   },
+  productMain: { flexGrow: 1 },
+  productDetails: { flexGrow: 1, padding: 12, gap: 4 },
+  productName: { fontWeight: "700", fontSize: 13, lineHeight: 18 },
   productImage: { width: "100%", height: 110, backgroundColor: C.raised },
-  productBadge: {
-    position: "absolute",
-    top: 8,
-    left: 8,
-    backgroundColor: "#24553E",
-    color: C.mint,
-    fontSize: 10,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-    borderRadius: 10,
-  },
-  add: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: "#244D37",
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  productActions: { flexDirection: "row", gap: 6, paddingHorizontal: 10, paddingBottom: 10 },
+  productAction: { flex: 1, flexDirection: "row", gap: 4, minHeight: 44, padding: 4, borderRadius: 9, alignItems: "center", justifyContent: "center" },
+  productActionLabel: { flexShrink: 1, alignItems: "center" },
+  productActionText: { flexShrink: 1, fontSize: 12, fontWeight: "700", textAlign: "center" },
+  cartQuantity: { fontSize: 10, lineHeight: 12, textAlign: "center" },
+  pressed: { opacity: 0.65 },
 });
