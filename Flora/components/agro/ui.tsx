@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useTheme } from "@/contexts/theme-context";
+import { PageCornerBranches } from "./page-corner-branches";
 
 export function Text({ style, ...props }: TextProps) {
   const { colors } = useTheme();
@@ -86,14 +87,17 @@ export function Icon({
 export function Page({ children, backgroundColor }: PropsWithChildren<{ backgroundColor?: string }>) {
   const { colors } = useTheme();
   return (
-    <ScrollView
-      style={[s.screen, { backgroundColor: backgroundColor ?? colors.bg }]}
-      contentContainerStyle={s.page}
-      showsVerticalScrollIndicator={false}
-      keyboardShouldPersistTaps="handled"
-    >
-      {children}
-    </ScrollView>
+    <View style={[s.screen, { backgroundColor: backgroundColor ?? colors.bg }]}>
+      <PageCornerBranches />
+      <ScrollView
+        style={s.screen}
+        contentContainerStyle={s.page}
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+      >
+        {children}
+      </ScrollView>
+    </View>
   );
 }
 export function Card({ children }: PropsWithChildren) {
@@ -262,7 +266,7 @@ export function Sheet({
   );
 }
 export const s = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: C.bg },
+  screen: { flex: 1 },
   page: {
     padding: 16,
     gap: 18,

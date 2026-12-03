@@ -1,4 +1,5 @@
 import { useChatHistory } from "@/contexts/chat-history-context";
+import { PageCornerBranches } from "@/components/agro/page-corner-branches";
 import { buildCareReply } from "@/services/care-guidance";
 
 import {
@@ -1667,7 +1668,7 @@ export default function CommunityTab() {
 
     return (
       <ScrollView
-        style={[styles.feed, { backgroundColor: colors.bg }]}
+        style={styles.feed}
         showsVerticalScrollIndicator={false}
       >
 
@@ -1746,7 +1747,7 @@ export default function CommunityTab() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.bg }]}>
-
+      {screen === "feed" && <PageCornerBranches />}
       {renderScreen()}
 
       {/* ================================================
@@ -1849,7 +1850,6 @@ const styles = StyleSheet.create({
 
   feed: {
     flex: 1,
-    backgroundColor: C.bg,
   },
 
   iconButton: {

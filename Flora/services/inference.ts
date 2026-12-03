@@ -8,6 +8,7 @@ export type InferenceResult = {
   confidence: number;
   description?: string;
   risk?: AlertLevel;
+  severity?: AlertLevel | 'unassessed';
   recommendation?: string;
   treatment?: string[];
   prevention?: string[];
@@ -32,31 +33,35 @@ function validateResult(result: InferenceResult): InferenceResult {
   return result;
 }
 
-async function runLocalModel(form: FormData): Promise<InferenceResult> {
+async function runLocalModel(mode: AgentMode, form: FormData, signal?: AbortSignal): Promise<InferenceResult> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 120000);
+  const cancel = () => controller.abort();
+  signal?.addEventListener('abort', cancel, { once: true });
+  if (signal?.aborted) cancel();
   try {
-    const response = await fetch(`${LOCAL_MODEL_URL}/predict/plant`, {
+    const response = await fetch(`${LOCAL_MODEL_URL}/predict/${mode === 'crop' ? 'plant' : 'animal'}`, {
       method: 'POST', body: form, signal: controller.signal,
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : `Model request failed (${response.status}).`);
     return validateResult(data);
   } catch (error) {
+    if (signal?.aborted) throw error;
     if (error instanceof Error && error.name === 'AbortError') throw new Error('The model took too long. Please retry.');
     if (error instanceof TypeError) throw new Error('Cannot reach the model. Check the model server address and your Wi-Fi connection.');
     throw error;
   } finally {
     clearTimeout(timeout);
+    signal?.removeEventListener('abort', cancel);
   }
 }
 
-export async function runInference(mode: AgentMode, imageUri?: string): Promise<InferenceResult> {
+export async function runInference(mode: AgentMode, imageUri?: string, signal?: AbortSignal): Promise<InferenceResult> {
   if (!imageUri) throw new Error('Take or upload a photo before starting analysis.');
-  if (LOCAL_MODEL_URL && mode !== 'crop') throw new Error('The local model supports plant photos only. Choose Plants.');
   const form = new FormData();
   if (Platform.OS === 'web') {
-    const photo = await fetch(imageUri);
+    const photo = await fetch(imageUri, { signal });
     if (!photo.ok) throw new Error('Could not read the selected photo.');
     const blob = await photo.blob();
     const extension = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg';
@@ -66,10 +71,10 @@ export async function runInference(mode: AgentMode, imageUri?: string): Promise<
     const type = extension === 'png' ? 'image/png' : extension === 'webp' ? 'image/webp' : 'image/jpeg';
     form.append('file', { uri: imageUri, name: `scan.${extension || 'jpg'}`, type } as unknown as Blob);
   }
-  if (LOCAL_MODEL_URL) return runLocalModel(form);
-  const media = await apiRequest('/media/', { method: 'POST', body: form });
+  if (LOCAL_MODEL_URL) return runLocalModel(mode, form, signal);
+  const media = await apiRequest('/media/', { method: 'POST', body: form, signal });
   const scan = await apiRequest('/scans/', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
     body: JSON.stringify({ kind: mode, media: media.id }),
   });
   const deadline = Date.now() + 120000;
@@ -77,7 +82,7 @@ export async function runInference(mode: AgentMode, imageUri?: string): Promise<
   while (job.status === 'queued' || job.status === 'processing') {
     if (Date.now() >= deadline) throw new Error('Analysis is still pending. Check that the scan worker and model server are running.');
     await new Promise(resolve => setTimeout(resolve, 1000));
-    job = await apiRequest(`/scans/${scan.id}/`);
+    job = await apiRequest(`/scans/${scan.id}/`, { signal });
   }
   if (job.status !== 'completed') throw new Error(job.error || 'Photo analysis failed. Please try again.');
   return validateResult(job.result);

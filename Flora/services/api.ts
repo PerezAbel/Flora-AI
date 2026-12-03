@@ -22,15 +22,20 @@ export function clearSession() {
 async function request(path: string, init: RequestInit = {}, token?: string) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 30000);
+  const cancel = () => controller.abort();
+  init.signal?.addEventListener('abort', cancel, { once: true });
+  if (init.signal?.aborted) cancel();
   try {
     const headers = new Headers(init.headers);
     if (token) headers.set('Authorization', `Bearer ${token}`);
     return await fetch(`${API_URL}${path}`, { ...init, headers, signal: controller.signal });
   } catch (error) {
+    if (init.signal?.aborted) throw error;
     if (error instanceof Error && error.name === 'AbortError') throw new Error('The server took too long to respond. Please try again.');
     throw new Error('Cannot reach Flora. Check the API address and your connection.');
   } finally {
     clearTimeout(timeout);
+    init.signal?.removeEventListener('abort', cancel);
   }
 }
 
@@ -85,7 +90,7 @@ export async function publicApiRequest(path: string, init: RequestInit = {}) {
 export async function apiRequest(path: string, init: RequestInit = {}) {
   if (!accessToken) throw new Error('Please sign in to analyze photos.');
   let response = await request(path, init, accessToken);
-  if (response.status === 401) {
+  if (response.status === 401 && !init.signal?.aborted) {
     if (!refreshing) refreshing = refreshSession().finally(() => { refreshing = undefined; });
     await refreshing;
     response = await request(path, init, accessToken);

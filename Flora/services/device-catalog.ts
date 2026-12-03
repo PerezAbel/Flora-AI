@@ -142,5 +142,5 @@ export const pluginEquipment: { name: string; icon: IconName; image: number }[] 
 
 export const equipment = [
   ...pluginEquipment,
-  { name: 'Other equipment', icon: 'hardware-chip-outline' as const },
+  { name: 'Other equipment', icon: 'hardware-chip-outline' as const, image: genericDeviceImage },
 ];

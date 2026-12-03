@@ -1,66 +1,172 @@
-import { useLanguage } from '@/contexts/language-context';
-import { useTheme } from '@/contexts/theme-context';
-import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Camera, type CameraView } from 'expo-camera';
+import { deleteAsync } from 'expo-file-system/legacy';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Platform, StyleSheet, View } from 'react-native';
+import { CameraViewfinder } from '@/components/agro/scan-camera';
+import { Button, IconButton, Text } from '@/components/agro/ui';
+import { runInference } from '@/services/inference';
+import { saveLiveMonitoringNote, type LiveMonitoringNote } from '@/services/live-monitoring-notes';
+
+const intervalSeconds = 30;
+type Session = { id: string; startedAt: number; controller: AbortController };
 
 export default function LiveMonitoringScreen() {
-  const { tr } = useLanguage();
-  const { colors, mode: themeMode } = useTheme();
   const params = useLocalSearchParams<{ mode?: string }>();
   const mode = params.mode === 'animal' ? 'animal' : 'crop';
+  const camera = useRef<CameraView>(null);
+  const controller = useRef<AbortController | null>(null);
+  const [session, setSession] = useState<Session>();
+  const [starting, setStarting] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [error, setError] = useState('');
+  const [latest, setLatest] = useState<LiveMonitoringNote>();
+  const [count, setCount] = useState(0);
+
+  const stop = useCallback(() => {
+    controller.current?.abort();
+    controller.current = null;
+    setSession(undefined);
+    setStarting(false);
+    setReady(false);
+    setAnalyzing(false);
+  }, []);
+
+  useFocusEffect(useCallback(() => stop, [stop]));
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', next => {
+      if (next === 'background') stop();
+    });
+    return () => subscription.remove();
+  }, [stop]);
+
+  const start = async () => {
+    if (controller.current) return;
+    const request = new AbortController();
+    controller.current = request;
+    setStarting(true);
+    setError('');
+    try {
+      const permission = await Camera.requestCameraPermissionsAsync();
+      if (request.signal.aborted) return;
+      if (!permission.granted) {
+        setError('Allow camera access in your device or browser settings to start monitoring.');
+        stop();
+        return;
+      }
+      const startedAt = Date.now();
+      setLatest(undefined);
+      setCount(0);
+      setSession({ id: `${startedAt}-${Math.random().toString(36).slice(2, 10)}`, startedAt, controller: request });
+    } catch {
+      if (!request.signal.aborted) {
+        setError('Could not open the camera. Try again.');
+        stop();
+      }
+    } finally {
+      if (!request.signal.aborted) setStarting(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!session || !ready) return;
+    const { id, startedAt, controller: { signal } } = session;
+    let timer: ReturnType<typeof setTimeout>;
+    let sampleNumber = 0;
+
+    async function takeNote() {
+      if (signal.aborted) return;
+      const view = camera.current;
+      if (!view || (AppState.currentState && AppState.currentState !== 'active')) {
+        timer = setTimeout(() => void takeNote(), intervalSeconds * 1000);
+        return;
+      }
+      setAnalyzing(true);
+      let uri: string | undefined;
+      try {
+        const photo = await view.takePictureAsync({ quality: 0.6 });
+        uri = photo?.uri;
+        if (signal.aborted) return;
+        if (!uri) throw new Error('The camera did not capture a frame.');
+        const capturedAt = Date.now();
+        const result = await runInference(mode, uri, signal);
+        if (signal.aborted) return;
+        const note: LiveMonitoringNote = {
+          id: `${id}-${++sampleNumber}`,
+          sessionId: id,
+          startedAt,
+          capturedAt,
+          mode,
+          finding: result.label,
+          confidence: result.confidence,
+          severity: result.severity === 'unassessed' ? undefined : result.severity,
+          description: result.description,
+          recommendation: result.recommendation,
+        };
+        try {
+          saveLiveMonitoringNote(note);
+        } catch {
+          throw new Error('Could not save the monitoring note on this device.');
+        }
+        setLatest(note);
+        setCount(sampleNumber);
+        timer = setTimeout(() => void takeNote(), intervalSeconds * 1000);
+      } catch (cause) {
+        if (!signal.aborted) {
+          setError(cause instanceof Error ? cause.message : 'Could not analyze the monitoring frame.');
+          stop();
+        }
+      } finally {
+        if (uri && Platform.OS !== 'web') void deleteAsync(uri, { idempotent: true }).catch(() => {});
+        if (!signal.aborted) setAnalyzing(false);
+      }
+    }
+
+    timer = setTimeout(() => void takeNote(), 0);
+    return () => clearTimeout(timer);
+  }, [mode, ready, session, stop]);
+
+  const end = () => {
+    stop();
+    router.replace('/monitoring-notes');
+  };
 
   return (
-    <View style={[styles.screen, { backgroundColor: themeMode === 'dark' ? '#010B24' : colors.bg }]}>
-
-      <View style={styles.liveView}>
-        <View style={styles.liveBadge}>
-          <Text style={styles.liveBadgeText}>{tr('PHOTO SCANS')}</Text>
-        </View>
-        <Text style={styles.liveText}>
-          {tr('Live camera frames are not connected. Use Scan to analyze a photo.')}
+    <CameraViewfinder camera={camera} active={!!session} onReady={() => {
+      if (session && controller.current === session.controller) setReady(true);
+    }} onError={() => {
+      if (!session || controller.current !== session.controller) return;
+      setError('Camera unavailable. Close any other app using the camera and try again.');
+      stop();
+    }}
+      toolbar={<View style={styles.toolbar}>
+        <Text accessibilityRole="header" style={styles.title}>Live monitoring</Text>
+        {!session && <IconButton name="close" label="Close live monitoring" onPress={() => {
+          stop();
+          if (router.canGoBack()) router.back();
+          else router.replace('/home');
+        }} />}
+      </View>}>
+      {session ? <>
+        <Text style={styles.text} accessibilityLiveRegion="polite">
+          {!ready ? 'Starting camera…' : analyzing ? 'Analyzing a frame…' : `${count} ${count === 1 ? 'note' : 'notes'} saved · Waiting for next frame`}
         </Text>
-      </View>
-
-      <View style={styles.actions}>
-        <Pressable onPress={() => router.push({ pathname: "/upload-snapshot", params: { mode, capture: "1" } })} style={styles.primaryBtn}>
-          <Text style={styles.primaryText}>{tr('Scan a photo')}</Text>
-        </Pressable>
-        <Pressable onPress={() => router.push('/dashboard')} style={styles.secondaryBtn}>
-          <Text style={[styles.secondaryText, { color: colors.text }]}>{tr('Open Dashboard')}</Text>
-        </Pressable>
-        <Pressable onPress={() => router.push('/current-updates')} style={styles.secondaryBtn}>
-          <Text style={[styles.secondaryText, { color: colors.text }]}>{tr('Open Alerts')}</Text>
-        </Pressable>
-      </View>
-    </View>
+        {latest && <Text style={styles.text} numberOfLines={2}>Latest finding · {latest.finding}</Text>}
+        <Button title="End monitoring session" icon="stop-circle-outline" onPress={end} />
+      </> : <>
+        <Text style={styles.text}>Frame the {mode === 'animal' ? 'animal' : 'plants'}. Flora sends a frame for analysis about every {intervalSeconds} seconds and saves the model findings as notes on this device.</Text>
+        {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+        <Button title={starting ? 'Opening camera…' : 'Start monitoring'} icon="videocam-outline" disabled={starting} onPress={() => void start()} />
+        {count > 0 && <Button title="View saved notes" icon="document-text-outline" secondary onPress={end} />}
+      </>}
+    </CameraViewfinder>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, paddingHorizontal: 16, paddingTop: 56 },
-  liveView: {
-    backgroundColor: '#112C5D',
-    borderColor: '#2E5AA8',
-    borderRadius: 14,
-    borderWidth: 1,
-    flex: 1,
-    justifyContent: 'center',
-    padding: 16,
-  },
-  liveBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#EF4444',
-    borderRadius: 999,
-    marginBottom: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
-  liveBadgeText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
-  liveText: { color: '#D1E2FF', fontSize: 14, lineHeight: 21 },
-  countText: { color: '#8DB0E8', fontSize: 13, marginTop: 10 },
-  actions: { marginTop: 12, paddingBottom: 20, rowGap: 8 },
-  primaryBtn: { alignItems: 'center', backgroundColor: '#2563EB', borderRadius: 10, paddingVertical: 12 },
-  primaryText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
-  secondaryBtn: { alignItems: 'center', borderColor: '#2E5AA8', borderRadius: 10, borderWidth: 1, paddingVertical: 10 },
-  secondaryText: { fontSize: 13, fontWeight: '700' },
+  toolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  title: { color: '#FFFFFF', backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, fontSize: 18, fontWeight: '700' },
+  text: { color: '#FFFFFF', textAlign: 'center', fontSize: 14 },
+  error: { color: '#FFD0C7', textAlign: 'center', fontSize: 14 },
 });

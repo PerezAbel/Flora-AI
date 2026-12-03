@@ -169,7 +169,7 @@ export default function NearbyCareScreen({ management = false }: { management?: 
                 onSubmitEditing={() => void searchNearby({ town: area })} returnKeyType="search"
                 style={[styles.searchInput, { color: colors.text }]} />
             </View>
-            <Button title="Search town" secondary disabled={!area.trim() || loading} onPress={() => void searchNearby({ town: area })} />
+            <Button title="Search town" disabled={!area.trim() || loading} onPress={() => void searchNearby({ town: area })} />
           </View>
         )}
         <View style={[styles.search, { backgroundColor: colors.card, borderColor: colors.line }]}>
@@ -217,6 +217,7 @@ export default function NearbyCareScreen({ management = false }: { management?: 
                   <Text accessibilityRole="header" style={s.sectionTitle}>{type.label}</Text>
                   <ScrollView
                     horizontal
+                    showsHorizontalScrollIndicator={false}
                     directionalLockEnabled
                     keyboardShouldPersistTaps="handled"
                     contentContainerStyle={styles.officeRow}
@@ -284,7 +285,7 @@ export default function NearbyCareScreen({ management = false }: { management?: 
           </Card>
         )}
         {!management && (
-          <Button title="Find providers in Google Maps" secondary icon="map-outline" onPress={searchMaps} />
+          <Button title="Find providers in Google Maps" icon="map-outline" onPress={searchMaps} />
         )}
         {management && <Text style={s.small}>Practice drafts are saved for this app session.</Text>}
       </CarePage>
@@ -318,7 +319,7 @@ export default function NearbyCareScreen({ management = false }: { management?: 
             {!detail.photoUri && (detail.category === 'vet' || detail.category === 'hospital') && (
               <View style={styles.officeGroup}>
                 <Text accessibilityRole="header" style={s.sectionTitle}>Illustrative photo gallery</Text>
-                <ScrollView horizontal directionalLockEnabled contentContainerStyle={styles.officeRow}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} directionalLockEnabled contentContainerStyle={styles.officeRow}>
                   {veterinaryGallery.map(({ photo, label }) => (
                     <Image key={label} source={photo} accessibilityLabel={label} style={[styles.galleryPhoto, { backgroundColor: colors.raised }]} />
                   ))}

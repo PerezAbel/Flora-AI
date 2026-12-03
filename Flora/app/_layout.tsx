@@ -55,7 +55,8 @@ export default function RootLayout() {
               <Stack.Screen name="language-settings" options={{ title: "Language settings" }} />
               <Stack.Screen name="upload-snapshot" options={{ title: "Photo check" }} />
               <Stack.Screen name="scanning" options={{ title: "Scanning" }} />
-              <Stack.Screen name="live-monitoring" options={{ title: "Live monitoring" }} />
+              <Stack.Screen name="live-monitoring" options={{ headerShown: false }} />
+              <Stack.Screen name="monitoring-notes" options={{ title: "Monitoring notes" }} />
               <Stack.Screen name="chat-conversation" options={{ title: "Flora AI" }} />
             </Stack>
           </MonitoringProvider>

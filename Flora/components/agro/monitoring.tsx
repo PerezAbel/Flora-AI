@@ -88,7 +88,7 @@ export function MonitoringReminders() {
     </View>
     {!!error && <Text accessibilityRole="alert" style={s.small}>{error}</Text>}
     {!error && !reminders.length && <Card><Text style={s.small}>{ready ? 'Scheduled plant and animal checks will appear here.' : 'Loading reminders…'}</Text></Card>}
-    {!!reminders.length && <ScrollView horizontal showsHorizontalScrollIndicator
+    {!!reminders.length && <ScrollView horizontal showsHorizontalScrollIndicator={false}
       accessibilityLabel="Upcoming and overdue checks" contentContainerStyle={monitorStyles.rail}>
       {reminders.map(profile => <MonitoringCard key={profile.id} profile={profile} today={today} reminder />)}
     </ScrollView>}
@@ -140,7 +140,7 @@ export function MonitoringDashboard() {
     </View>
     {!ready && !error && <Text style={s.small}>Loading profiles…</Text>}
     {ready && !profiles.length && <Card><Text style={s.small}>Add a plant or animal to track its health and schedule checks.</Text></Card>}
-    {!!profiles.length && <ScrollView horizontal showsHorizontalScrollIndicator
+    {!!profiles.length && <ScrollView horizontal showsHorizontalScrollIndicator={false}
       accessibilityLabel="Monitored plants and animals" contentContainerStyle={monitorStyles.rail}>
       {profiles.map(profile => <MonitoringCard key={profile.id} profile={profile} today={today} />)}
     </ScrollView>}

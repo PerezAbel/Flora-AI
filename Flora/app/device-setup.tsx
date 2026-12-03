@@ -1,13 +1,21 @@
 import { useCallback, useRef, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Image } from 'expo-image';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Button, Card, Field, Page, Pill, Text, s } from '@/components/agro/ui';
+import { Button, Card, Field, Icon, Page, Pill, Text, s } from '@/components/agro/ui';
+import { useTheme } from '@/contexts/theme-context';
 import { equipment } from '@/services/device-catalog';
 import { hasSession } from '@/services/api';
 import { bluetoothSetupUrl, createAccountFarm, loadFarmIntelligence, registerDevice, type AccountFarm, type DeviceConnection } from '@/services/farm-devices';
 import { readFarms, saveFarm, type SavedFarm } from '@/services/saved-farms';
 
+const connectionMethods = [
+  { transport: 'http', label: 'HTTP gateway', icon: 'globe-outline' },
+  { transport: 'bluetooth', label: 'Bluetooth LE', icon: 'bluetooth-outline' },
+] as const;
+
 export default function DeviceSetupScreen() {
+  const { colors } = useTheme();
   const { farmId, deviceType, transport: initialTransport } = useLocalSearchParams<{ farmId?: string; deviceType?: string; transport?: string }>();
   const [signedIn, setSignedIn] = useState(hasSession);
   const [farms, setFarms] = useState<AccountFarm[]>([]);
@@ -45,7 +53,7 @@ export default function DeviceSetupScreen() {
   }, [farmId, setError]));
 
   async function connect() {
-    if (pending.current || !selection || !name.trim() || !kind) return;
+    if (!signedIn || pending.current || !selection || !name.trim() || !kind) return;
     const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
     const service = serviceUuid.trim();
     const characteristic = characteristicUuid.trim();
@@ -82,18 +90,32 @@ export default function DeviceSetupScreen() {
 
   return <Page>
     <Card>
-      <Text style={s.sectionTitle}>Connect a farm device</Text>
-      <Button title={kind?.name ?? 'Choose equipment'} icon={kind?.icon ?? 'hardware-chip-outline'} secondary
-        disabled={saving} onPress={() => setShowEquipment(open => !open)} />
-      <Text style={s.sectionTitle}>Connection method</Text>
-      <View style={s.row}>
-        <Pill text="HTTP gateway" active={transport === 'http'} onPress={() => { if (!pending.current) setTransport('http'); }} />
-        <Pill text="Bluetooth LE" active={transport === 'bluetooth'} onPress={() => { if (!pending.current) setTransport('bluetooth'); }} />
-      </View>
-      {transport === 'bluetooth' && <Text style={s.small}>Register your device here, then pair it in the Flora web portal using a Web Bluetooth browser on HTTPS or localhost.</Text>}
+      <Text accessibilityRole="header" style={s.title}>{kind?.name ?? 'Choose equipment'}</Text>
+      {kind && <>
+        <Image source={kind.image} style={styles.preview} contentFit="contain" accessible={false} />
+        <Button title={showEquipment ? 'Hide equipment list' : 'Change equipment'} icon={kind.icon} secondary
+          disabled={saving} onPress={() => setShowEquipment(open => !open)} />
+      </>}
       {(showEquipment || !kind) && equipment.map(item => <Button key={item.name} title={item.name} icon={item.icon} secondary
         disabled={saving} onPress={() => { setKind(item); setShowEquipment(false); }} />)}
-      {!signedIn && <Button title="Sign in to connect a device" icon="log-in-outline" onPress={() => router.push({ pathname: '/login', params: { from: 'plugins', farmId, deviceType: kind?.name, transport } })} />}
+    </Card>
+    {kind && <Card>
+      <Text accessibilityRole="header" style={s.sectionTitle}>Connection methods</Text>
+      <View accessibilityRole="radiogroup" accessibilityLabel="Connection methods" style={styles.methods}>
+        {connectionMethods.map(method => {
+          const selected = transport === method.transport;
+          return <Pressable key={method.transport} accessibilityRole="radio" accessibilityState={{ checked: selected, disabled: saving }}
+            disabled={saving} onPress={() => setTransport(method.transport)}
+            style={({ pressed }) => [styles.method, { backgroundColor: colors.raised, borderColor: selected ? colors.mint : colors.line }, pressed && styles.pressed]}>
+            <Icon name={method.icon} size={20} />
+            <Text style={[s.text, styles.methodLabel]}>{method.label}</Text>
+            <Icon name={selected ? 'radio-button-on-outline' : 'radio-button-off-outline'} size={20} />
+          </Pressable>;
+        })}
+      </View>
+      {transport === 'http'
+        ? <Text style={s.small}>Use an HTTP gateway to send readings from your equipment to Flora.</Text>
+        : <Text style={s.small}>Pair compatible Bluetooth LE equipment in the Flora web portal using a browser that supports Web Bluetooth.</Text>}
       {signedIn && loading && <Text style={s.small}>Loading farms…</Text>}
       {signedIn && !loading && (farms.length || localFarms.length ? <>
         <Text style={s.sectionTitle}>Farm</Text>
@@ -113,8 +135,8 @@ export default function DeviceSetupScreen() {
         <Button title="Add a farm" icon="add-outline" onPress={() => router.push('/farm-form')} />
       </>)}
       {!!error && <Text accessibilityRole="alert">{error}</Text>}
-    </Card>
-    {transport === 'bluetooth' && <Card>
+    </Card>}
+    {kind && signedIn && transport === 'bluetooth' && <Card>
       <Text style={s.sectionTitle}>Pair registered equipment</Text>
       <Text style={s.small}>Open the Flora web portal for sensors with compatible BLE notifications.</Text>
       <Button title="Open Bluetooth setup" icon="bluetooth-outline" secondary onPress={() => {
@@ -123,3 +145,18 @@ export default function DeviceSetupScreen() {
     </Card>}
   </Page>;
 }
+
+const styles = StyleSheet.create({
+  preview: { width: '100%', maxWidth: 240, aspectRatio: 1, alignSelf: 'center', borderRadius: 12 },
+  methods: { gap: 8 },
+  method: {
+    ...s.row,
+    minHeight: 48,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  methodLabel: { flex: 1, fontWeight: '600' },
+  pressed: { opacity: 0.7 },
+});

@@ -1,6 +1,8 @@
 import { useLanguage } from "@/contexts/language-context";
 import { Icon, type IconName } from '@/components/agro/ui';
 import { FloraLogo } from '@/components/flora-logo';
+import { farmerAvatarImages } from '@/constants/farmer-avatars';
+import { useAgro } from '@/contexts/agro-context';
 import { darkNavigationIconColor, useTheme } from '@/contexts/theme-context';
 import { router, type Href } from 'expo-router';
 import { useState } from 'react';
@@ -9,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 const navigation: { label: string; route: Href; icon: IconName }[] = [
   { label: 'Profile', route: '/profile', icon: 'person-outline' },
+  { label: 'Monitoring notes', route: '/monitoring-notes', icon: 'document-text-outline' },
   { label: 'My Vets', route: '/my-vets', icon: 'medkit-outline' },
   { label: 'My Shop', route: '/my-shop', icon: 'storefront-outline' },
   { label: 'Plugins', route: '/plugins', icon: 'extension-puzzle-outline' },
@@ -19,6 +22,7 @@ const navigation: { label: string; route: Href; icon: IconName }[] = [
 
 export default function AppTopBar({ title = 'Flora AI', onBack }: { title?: string; onBack?: () => void }) {
   const { tr } = useLanguage();
+  const { profileAvatar } = useAgro();
   const { colors, mode } = useTheme();
   const [open, setOpen] = useState(false);
   const dark = mode === 'dark';
@@ -50,7 +54,7 @@ export default function AppTopBar({ title = 'Flora AI', onBack }: { title?: stri
         style={styles.button}
       >
         <Image
-          source={require('@/assets/images/agro/default-profile.webp')}
+          source={farmerAvatarImages[profileAvatar]}
           style={[styles.avatar, { borderColor: dark ? foreground : colors.mint }]}
           accessible={false}
         />

@@ -49,6 +49,15 @@
         }
       ],
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Flora to use the camera for disease analysis.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "Allow Flora to access your photos for disease analysis.",

@@ -27,6 +27,7 @@ import {
 import { useTheme } from "@/contexts/theme-context";
 
 const categories = ["All", ...productCategories];
+const money = (amount: number) => `KES ${amount.toFixed(2)}`;
 
 export default function MarketplaceScreen({ seller }: { seller?: string } = {}) {
   const { colors } = useTheme();
@@ -60,14 +61,22 @@ export default function MarketplaceScreen({ seller }: { seller?: string } = {}) 
     if (group) group.push(product);
     else productGroups.set(product.category, [product]);
   }
-  const total = products.reduce(
-    (sum, p) => sum + p.price * (cart[p.id] ?? 0),
-    0,
-  );
-  const count = Object.values(cart).reduce((a, b) => a + b, 0);
+  const cartItems = products.filter((product) => Number.isInteger(cart[product.id]) && cart[product.id] > 0)
+    .map((product) => {
+      const quantity = cart[product.id];
+      const unitPriceCents = Math.round(product.price * 100);
+      return { product, quantity, unitPriceCents, lineTotalCents: unitPriceCents * quantity };
+    });
+  const total = cartItems.reduce((sum, item) => sum + item.lineTotalCents, 0) / 100;
+  const count = cartItems.reduce((sum, item) => sum + item.quantity, 0);
   const cartCount = `${count} ${count === 1 ? "item" : "items"}`;
-  const add = (p: Product) =>
-    setCart((old) => ({ ...old, [p.id]: (old[p.id] ?? 0) + 1 }));
+  const changeQuantity = (product: Product, change: 1 | -1) =>
+    setCart((old) => ({ ...old, [product.id]: Math.max(0, (old[product.id] ?? 0) + change) }));
+  const addToCart = (product: Product) => {
+    changeQuantity(product, 1);
+    setDetail(undefined);
+    setShowCart(true);
+  };
   const visitShop = (product: Product) => {
     setDetail(undefined);
     router.push({ pathname: "/farmer-shop", params: { seller: product.seller } });
@@ -81,7 +90,7 @@ export default function MarketplaceScreen({ seller }: { seller?: string } = {}) 
           accessibilityRole="button"
           accessibilityLabel={`Add ${product.name} to cart`}
           accessibilityHint={quantity > 0 ? `${quantity} in cart` : undefined}
-          onPress={() => add(product)}
+          onPress={() => addToCart(product)}
           style={({ pressed }) => [styles.productAction, { backgroundColor: colors.mint }, pressed && styles.pressed]}
         >
           <Icon name="cart-outline" color={colors.bg} size={14} />
@@ -196,6 +205,7 @@ export default function MarketplaceScreen({ seller }: { seller?: string } = {}) 
           <Text accessibilityRole="header" style={s.sectionTitle}>{name}</Text>
           <ScrollView
             horizontal
+            showsHorizontalScrollIndicator={false}
             directionalLockEnabled
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.productRow}
@@ -225,47 +235,44 @@ export default function MarketplaceScreen({ seller }: { seller?: string } = {}) 
       )}
       <Sheet visible={showFilters} title="Filter produce" onClose={() => setShowFilters(false)}><View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{availableCategories.map(item => <Pill key={item} text={item} active={category === item} onPress={() => { setCategory(item); setShowFilters(false); }} />)}</View></Sheet>
       <Sheet
-        visible={showCart}
-        title={`Your cart · ${cartCount}`}
-        onClose={() => setShowCart(false)}
+        visible={showCart || !!detail}
+        title={showCart ? `Your cart · ${cartCount}` : detail?.name ?? "Product"}
+        onClose={() => { setShowCart(false); setDetail(undefined); }}
       >
-        {products
-          .filter((p) => cart[p.id])
-          .map((p) => (
-            <View style={s.card} key={p.id}>
-              <Text style={s.sectionTitle}>{p.name}</Text>
-              <View style={s.between}>
-                <Text style={s.text}>KES {(p.price * cart[p.id]).toFixed(2)}</Text>
-                <View style={s.row}>
-                  <IconButton
-                    name="remove"
-                    label={`Remove one ${p.name}`}
-                    onPress={() =>
-                      setCart((old) => ({
-                        ...old,
-                        [p.id]: Math.max(0, old[p.id] - 1),
-                      }))
-                    }
-                  />
-                  <Text style={s.text}>{cart[p.id]}</Text>
-                  <IconButton
-                    name="add"
-                    label={`Add one ${p.name}`}
-                    onPress={() => add(p)}
-                  />
-                </View>
-              </View>
-            </View>
-          ))}
-        {!count ? (
-          <Text style={s.text}>
-            Your cart is empty. Find something for your farm.
-          </Text>
-        ) : (
+        {showCart && cartItems.length === 0 && (
+          <Text style={s.text}>Your cart is empty. Find something for your farm.</Text>
+        )}
+        {showCart && cartItems.length > 0 && (
           <>
+            {cartItems.map(({ product, quantity, unitPriceCents, lineTotalCents }) => (
+              <Card key={product.id}>
+                <View style={s.row}>
+                  <Image
+                    source={product.imageUri ? { uri: product.imageUri } : imageSource(product.photo)}
+                    style={[styles.cartThumbnail, { backgroundColor: colors.raised }]}
+                    accessible={false}
+                  />
+                  <View style={styles.cartDetails}>
+                    <Text style={s.sectionTitle}>{product.name}</Text>
+                    <Text style={s.small}>{money(unitPriceCents / 100)} each</Text>
+                  </View>
+                </View>
+                <View style={[s.between, styles.cartItemFooter]}>
+                  <View style={s.row}>
+                    <IconButton name="remove" label={`Remove one ${product.name}`} onPress={() => changeQuantity(product, -1)} />
+                    <Text style={s.text} accessibilityLabel={`Quantity ${quantity}`}>{quantity}</Text>
+                    <IconButton name="add" label={`Add one ${product.name}`} onPress={() => changeQuantity(product, 1)} />
+                  </View>
+                  <View style={styles.lineTotal}>
+                    <Text style={s.small}>Item total</Text>
+                    <Text style={s.sectionTitle}>{money(lineTotalCents / 100)}</Text>
+                  </View>
+                </View>
+              </Card>
+            ))}
             <View style={s.between}>
-              <Text style={s.sectionTitle}>Total</Text>
-              <Text style={s.value}>KES {total.toFixed(2)}</Text>
+              <Text style={s.sectionTitle}>Cart total</Text>
+              <Text style={s.value} accessibilityLiveRegion="polite">{money(total)}</Text>
             </View>
             <Button
               title="Proceed to checkout"
@@ -277,13 +284,7 @@ export default function MarketplaceScreen({ seller }: { seller?: string } = {}) 
             />
           </>
         )}
-      </Sheet>
-      <Sheet
-        visible={!!detail}
-        title={detail?.name ?? "Product"}
-        onClose={() => setDetail(undefined)}
-      >
-        {detail && (
+        {!showCart && detail && (
           <>
             <Image
               source={
@@ -301,11 +302,7 @@ export default function MarketplaceScreen({ seller }: { seller?: string } = {}) 
             <Button
               title="Add to cart"
               icon="bag-add-outline"
-              onPress={() => {
-                add(detail);
-                setDetail(undefined);
-                setShowCart(true);
-              }}
+              onPress={() => addToCart(detail)}
             />
             {!seller && <Button title="Visit shop" icon="storefront-outline" secondary onPress={() => visitShop(detail)} />}
           </>
@@ -322,6 +319,10 @@ const styles = StyleSheet.create({
   welcomeLogo: { alignSelf: "flex-start", padding: 6, borderRadius: 10, backgroundColor: "#EFF2DE" },
   welcomeTitle: { color: "#FFFFFF", fontSize: 30, lineHeight: 34, fontWeight: "800", maxWidth: "62%" },
   cart: { flexDirection: "row", gap: 3, alignItems: "center", minHeight: 44 },
+  cartThumbnail: { width: 64, height: 64, borderRadius: 10 },
+  cartDetails: { flex: 1, gap: 4 },
+  cartItemFooter: { flexWrap: "wrap", gap: 8 },
+  lineTotal: { alignItems: "flex-end", marginLeft: "auto" },
   search: {
     flexDirection: "row",
     gap: 9,

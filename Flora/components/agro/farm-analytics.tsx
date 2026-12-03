@@ -77,6 +77,9 @@ export function FarmAnalytics({ farmName, demo, data, linked }: {
         const reading = data?.metrics[item.id];
         const unit = reading?.unit === 'C' ? ' °C' : reading?.unit === '%' ? '%' : ` ${reading?.unit ?? ''}`;
         return <View key={item.id} style={[styles.metric, { backgroundColor: colors.card }]}>
+          <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.metricDecoration}>
+            <Icon name={item.icon} size={60} />
+          </View>
           <Icon name={item.icon} />
           <Text style={s.value}>{demo ? item.sample : reading ? `${Number(reading.value.toFixed(1))}${unit}` : '—'}</Text>
           <Text style={s.small}>{item.label}{!demo && reading?.stale ? ' · Last reading' : ''}</Text>
@@ -97,7 +100,8 @@ export function FarmAnalytics({ farmName, demo, data, linked }: {
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  metric: { flexGrow: 1, width: '30%', borderRadius: 14, padding: 10, gap: 4 },
+  metric: { flexGrow: 1, width: '30%', borderRadius: 14, padding: 10, gap: 4, overflow: 'hidden' },
+  metricDecoration: { position: 'absolute', top: 4, right: 3, opacity: 0.15 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chart: { flexDirection: 'row', gap: 2 },
   column: { flex: 1, minWidth: 0, gap: 4 },

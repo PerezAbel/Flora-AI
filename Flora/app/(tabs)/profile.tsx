@@ -7,6 +7,7 @@ import { useAgro } from "@/contexts/agro-context";
 import { useState } from "react";
 import {
   Image,
+  Platform,
   Pressable,
   StyleSheet,
   View,
@@ -28,7 +29,8 @@ import {
 export default function ProfileTab() {
   const { profile, setProfile, profileAvatar, setProfileAvatar } =
     useAgro();
-  const { colors } = useTheme();
+  const { colors, mode } = useTheme();
+  const light = mode === "light";
   const { scanHistory } = useAgentData();
   const [edit, setEdit] = useState(false);
   const [draft, setDraft] = useState(profile);
@@ -45,18 +47,22 @@ export default function ProfileTab() {
   ];
   return (
     <AccountPage>
-      <View style={styles.profileHeader}>
+      <View style={[styles.profileHeader, light && { backgroundColor: colors.card }]}>
+        {light && <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.profileLeaves}>
+          <View style={styles.upperLeaf}><Icon name="leaf-outline" size={52} color={colors.mint} /></View>
+          <View style={styles.lowerLeaf}><Icon name="leaf-outline" size={37} color={colors.mint} /></View>
+        </View>}
         <Image source={farmerAvatarImages[profileAvatar]} style={styles.profileAvatar} accessible={false} />
         <View style={styles.profileDetails}>
-          <Text style={styles.profileName}>{profile.name}</Text>
-          <Text style={styles.profileLocation}>{profile.location}</Text>
+          <Text accessibilityRole="header" style={[styles.profileName, light && { color: colors.text }]}>{profile.name}</Text>
+          <Text style={[styles.profileLocation, light && { color: colors.muted }]}>{profile.location}</Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Edit profile" style={styles.editButton} onPress={() => {
           setDraft(profile);
           setDraftAvatar(profileAvatar);
           setEdit(true);
         }}>
-          <Icon name="create-outline" color="#FFFFFF" />
+          <Icon name="create-outline" color={light ? colors.mint : "#FFFFFF"} size={18} />
         </Pressable>
       </View>
       <ProfileSettings />
@@ -98,7 +104,7 @@ export default function ProfileTab() {
                 <Pressable key={id} accessibilityRole="radio" accessibilityLabel={label} aria-checked={selected} accessibilityState={{ checked: selected }}
                   onPress={() => setDraftAvatar(id)}
                   style={[styles.avatarOption, { borderColor: selected ? colors.mint : colors.line, backgroundColor: selected ? colors.raised : colors.card }]}>
-                  <Image source={farmerAvatarImages[id]} style={styles.optionPortrait} accessible={false} />
+                  <Image source={farmerAvatarImages[id]} style={[styles.optionPortrait, { borderColor: colors.mint }]} accessible={false} />
                   <Text style={s.small}>{label}</Text>
                   {selected && <View style={styles.avatarCheck}><Icon name="checkmark-circle" size={18} /></View>}
                 </Pressable>
@@ -215,16 +221,19 @@ export default function ProfileTab() {
   );
 }
 const styles = StyleSheet.create({
-  profileHeader: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, backgroundColor: "#1C6035" },
-  profileAvatar: { width: 52, height: 52, borderRadius: 26 },
+  profileHeader: { flexDirection: "row", alignItems: "center", gap: 11, minHeight: 75, paddingHorizontal: 14, paddingVertical: 14, backgroundColor: "#1C6035", overflow: "hidden" },
+  profileLeaves: { position: "absolute", top: 0, right: 0, bottom: 0, width: 94, opacity: 0.15 },
+  upperLeaf: { position: "absolute", top: -12, right: -7, transform: [{ rotate: "-30deg" }] },
+  lowerLeaf: { position: "absolute", bottom: -4, right: 39, transform: [{ rotate: "20deg" }, { scaleX: -1 }] },
+  profileAvatar: { width: 46, height: 46, borderRadius: 23 },
   profileDetails: { flex: 1 },
-  profileName: { color: "#FFFFFF", fontFamily: "serif", fontSize: 21, fontWeight: "700" },
-  profileLocation: { color: "#D0E4D4", fontSize: 11 },
+  profileName: { color: "#FFFFFF", fontFamily: Platform.OS === "ios" ? "Georgia" : "serif", fontSize: 19, fontWeight: "700" },
+  profileLocation: { color: "#D0E4D4", fontSize: 10 },
   editButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   avatarField: { gap: 8 },
   avatarOptions: { flexDirection: "row", gap: 10 },
   avatarOption: { flex: 1, alignItems: "center", justifyContent: "center", gap: 8, padding: 10, borderRadius: 12, borderWidth: 1 },
-  optionPortrait: { width: 56, height: 56, borderRadius: 28 },
+  optionPortrait: { width: 56, height: 56, borderRadius: 28, borderWidth: 1 },
   avatarCheck: { position: "absolute", top: 7, right: 7 },
   cover: {
     height: 125,

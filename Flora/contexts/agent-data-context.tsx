@@ -31,6 +31,8 @@ export type ScanEntry = {
   time: string;
   imageUri?: string;
   description?: string;
+  severity?: AlertLevel | 'unassessed';
+  recommendation?: string;
   treatment?: string[];
   prevention?: string[];
   alternatives?: { label: string; confidence: string; description?: string }[];
@@ -128,6 +130,8 @@ export function AgentDataProvider({ children }: { children: ReactNode }) {
       time: nowLabel(),
       imageUri,
       description: inference.description,
+      severity: inference.severity,
+      recommendation: inference.recommendation,
       treatment: inference.treatment,
       prevention: inference.prevention,
       alternatives: inference.alternatives?.map((alt) => ({
