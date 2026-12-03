@@ -2,6 +2,7 @@ import { AccountPage } from "@/components/agro/account-page";
 import { clearSession } from '@/services/api';
 import { ProfileSettings } from "@/components/agro/profile-settings";
 import { farmerAvatarImages } from "@/constants/farmer-avatars";
+import { onboardingRoles } from "@/constants/onboarding-roles";
 import { Text } from "@/components/agro/ui";
 import { useAgro } from "@/contexts/agro-context";
 import { useState } from "react";
@@ -27,8 +28,9 @@ import {
 } from "@/components/agro/ui";
 
 export default function ProfileTab() {
-  const { profile, setProfile, profileAvatar, setProfileAvatar } =
+  const { profile, setProfile, profileAvatar, setProfileAvatar, localAccount, endDemoSession } =
     useAgro();
+  const profileSubtitle = profile.location || onboardingRoles.find(role => role.id === localAccount?.role)?.label;
   const { colors, mode } = useTheme();
   const light = mode === "light";
   const { scanHistory } = useAgentData();
@@ -55,7 +57,7 @@ export default function ProfileTab() {
         <Image source={farmerAvatarImages[profileAvatar]} style={styles.profileAvatar} accessible={false} />
         <View style={styles.profileDetails}>
           <Text accessibilityRole="header" style={[styles.profileName, light && { color: colors.text }]}>{profile.name}</Text>
-          <Text style={[styles.profileLocation, light && { color: colors.muted }]}>{profile.location}</Text>
+          {!!profileSubtitle && <Text style={[styles.profileLocation, light && { color: colors.muted }]}>{profileSubtitle}</Text>}
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Edit profile" style={styles.editButton} onPress={() => {
           setDraft(profile);
@@ -167,8 +169,9 @@ export default function ProfileTab() {
               title="Sign Out"
               onPress={() => {
                 clearSession();
+                endDemoSession();
                 setPanel(undefined);
-                router.replace("/login");
+                router.replace({ pathname: "/login", params: { from: "signout" } });
               }}
             />
           </>

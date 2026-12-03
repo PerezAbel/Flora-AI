@@ -17,14 +17,14 @@ export default function RootLayout() {
           <MonitoringProvider>
             <Stack screenOptions={{
               header: ({ options, route }) => <FloraPageHeader title={options.title ?? "Flora AI"}
-                onBack={route.name === "welcome" ? undefined : () => router.canGoBack() ? router.back() : router.replace("/home")} />,
+                onBack={() => router.canGoBack() ? router.back() : router.replace("/home")} />,
             }}>
               <Stack.Screen name="index" options={{ headerShown: false }} />
-              <Stack.Screen name="welcome" options={{ title: "Welcome", animation: "fade" }} />
+              <Stack.Screen name="welcome" options={{ headerShown: false, animation: "fade" }} />
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              <Stack.Screen name="login" options={{ title: "Sign in" }} />
-              <Stack.Screen name="signup" options={{ title: "Create account" }} />
-              <Stack.Screen name="reset-password" options={{ title: "Account recovery" }} />
+              <Stack.Screen name="login" options={{ title: "Sign in", headerShown: false }} />
+              <Stack.Screen name="signup" options={{ headerShown: false }} />
+              <Stack.Screen name="reset-password" options={{ title: "Account recovery", headerShown: false }} />
               <Stack.Screen name="checkout" options={{ title: "Checkout" }} />
               <Stack.Screen name="history" options={{ title: "Scan history" }} />
               <Stack.Screen name="chat-history" options={{ title: "Chat history" }} />

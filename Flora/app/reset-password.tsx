@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { AccountPage } from '@/components/agro/account-page';
-import { Button, Card, Field, Text, s } from '@/components/agro/ui';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { AuthButton, AuthField, AuthPage } from '@/components/onboarding/auth-page';
 import { publicApiRequest } from '@/services/api';
 
 export default function ResetPasswordScreen() {
@@ -42,27 +42,43 @@ export default function ResetPasswordScreen() {
     }
   }
 
-  return <AccountPage><Card>
-    {step === 'email' && <>
-      <Text style={s.sectionTitle}>Reset your password</Text>
-      <Field label="Account email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
-      <Button title="Send reset instructions" disabled={busy} onPress={() => void submit()} />
-      <Button title="I already have a reset code" secondary disabled={busy} onPress={() => { setError(''); setStep('code'); }} />
-    </>}
-    {step === 'code' && <>
-      <Text style={s.sectionTitle}>Enter your reset details</Text>
-      <Text style={s.small}>If the email matches a Flora account, check your inbox and spam folder for the account ID and reset code.</Text>
-      <Field label="Account ID" value={account} onChangeText={setAccount} />
-      <Field label="Reset code" value={token} onChangeText={setToken} autoCapitalize="none" />
-      <Field label="New password" value={password} onChangeText={setPassword} secureTextEntry />
-      <Field label="Confirm new password" value={confirmation} onChangeText={setConfirmation} secureTextEntry />
-      <Button title="Set new password" disabled={busy} onPress={() => void submit()} />
-      <Button title="Request a new code" secondary disabled={busy} onPress={() => { setError(''); setStep('email'); }} />
-    </>}
-    {step === 'done' && <>
-      <Text style={s.sectionTitle}>Password updated</Text>
-      <Button title="Sign in" onPress={() => router.replace({ pathname: '/login', params: { from: 'recovery' } })} />
-    </>}
-    {!!error && <Text accessibilityRole="alert" style={s.small}>{error}</Text>}
-  </Card></AccountPage>;
+  const signIn = () => router.replace({ pathname: '/login', params: { from: 'recovery' } });
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else signIn();
+  };
+  const title = step === 'email' ? 'Reset your password' : step === 'code' ? 'Enter your reset code' : 'Password updated';
+
+  return (
+    <AuthPage title={title} onBack={busy ? undefined : goBack}>
+      {step === 'email' && <>
+        <AuthField label="Account email" value={email} onChangeText={setEmail} keyboardType="email-address"
+          autoComplete="email" autoCapitalize="none" editable={!busy} placeholder="you@example.com" />
+        <AuthButton label={busy ? 'Requesting code…' : 'Send reset code'} disabled={busy} onPress={() => void submit()} />
+        <Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={() => { setError(''); setStep('code'); }}>
+          <Text style={styles.linkText}>I already have a reset code</Text>
+        </Pressable>
+      </>}
+      {step === 'code' && <>
+        <Text style={styles.hint}>If the email matches a Flora account, check your inbox and spam folder for the account ID and reset code.</Text>
+        <AuthField label="Account ID" value={account} onChangeText={setAccount} autoCapitalize="none" editable={!busy} />
+        <AuthField label="Reset code" value={token} onChangeText={setToken} autoCapitalize="none" autoComplete="one-time-code" editable={!busy} />
+        <AuthField label="New password" value={password} onChangeText={setPassword} autoComplete="new-password" secureTextEntry editable={!busy} />
+        <AuthField label="Confirm new password" value={confirmation} onChangeText={setConfirmation} autoComplete="new-password" secureTextEntry editable={!busy} />
+        <AuthButton label={busy ? 'Updating password…' : 'Set new password'} disabled={busy} onPress={() => void submit()} />
+        <Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={() => { setError(''); setStep('email'); }}>
+          <Text style={styles.linkText}>Request a new code</Text>
+        </Pressable>
+      </>}
+      {step === 'done' && <AuthButton label="Sign in" onPress={signIn} />}
+      {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+    </AuthPage>
+  );
 }
+
+const styles = StyleSheet.create({
+  hint: { color: '#4B594C', fontSize: 13, lineHeight: 19 },
+  link: { minHeight: 44, justifyContent: 'center', alignItems: 'center' },
+  linkText: { color: '#2F572D', fontSize: 14, fontWeight: '600', textAlign: 'center' },
+  error: { color: '#9C2D24', fontSize: 13 },
+});

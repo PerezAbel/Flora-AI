@@ -15,7 +15,7 @@ type SettingsPanel = 'Notifications' | 'Feed preferences' | 'Appearance' | 'Add 
 export default function SettingsScreen() {
   const { colors, preference } = useTheme();
   const { tr } = useLanguage();
-  const { defaultFeedTopic, setDefaultFeedTopic } = useAgro();
+  const { defaultFeedTopic, setDefaultFeedTopic, endDemoSession } = useAgro();
   const [panel, setPanel] = useState<SettingsPanel>();
   const [notice, setNotice] = useState('');
 
@@ -131,8 +131,9 @@ export default function SettingsScreen() {
               <Text style={s.text}>Log out of Flora on this device?</Text>
               <Button title="Confirm log out" onPress={() => {
                 clearSession();
+                endDemoSession();
                 setPanel(undefined);
-                router.replace('/welcome');
+                router.replace({ pathname: '/login', params: { from: 'signout' } });
               }} />
               <Button title="Cancel" secondary onPress={() => setPanel(undefined)} />
             </>

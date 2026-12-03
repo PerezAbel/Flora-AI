@@ -65,16 +65,24 @@ function useNotifications(category: NotificationCategory, enabled = true) {
   return { items, status };
 }
 
-const relativeTime = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+const relativeTime = typeof Intl !== "undefined" && typeof Intl.RelativeTimeFormat === "function"
+  ? new Intl.RelativeTimeFormat(undefined, { numeric: "auto" })
+  : undefined;
+
+function formatTimeAgo(amount: number, unit: "minute" | "hour" | "day") {
+  if (relativeTime) return relativeTime.format(-amount, unit);
+  if (unit === "day" && amount === 1) return "Yesterday";
+  return `${amount} ${unit}${amount === 1 ? "" : "s"} ago`;
+}
 
 function notificationTime(createdAt: string) {
   const date = new Date(createdAt);
   if (!Number.isFinite(date.getTime())) return undefined;
   const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60_000));
   if (minutes === 0) return "Just now";
-  if (minutes < 60) return relativeTime.format(-minutes, "minute");
-  if (minutes < 1440) return relativeTime.format(-Math.floor(minutes / 60), "hour");
-  if (minutes < 10_080) return relativeTime.format(-Math.floor(minutes / 1440), "day");
+  if (minutes < 60) return formatTimeAgo(minutes, "minute");
+  if (minutes < 1440) return formatTimeAgo(Math.floor(minutes / 60), "hour");
+  if (minutes < 10_080) return formatTimeAgo(Math.floor(minutes / 1440), "day");
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 

@@ -39,22 +39,25 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/images/splash-icon.png",
+          "image": "./assets/images/Flora AI leaf circuit logo.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff",
-          "dark": {
-            "backgroundColor": "#000000"
-          }
+          "backgroundColor": "#FDFDFD"
         }
       ],
       [
         "expo-camera",
         {
           "cameraPermission": "Allow Flora to use the camera for disease analysis.",
-          "microphonePermission": false,
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": false
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow Flora to use the microphone when you dictate a chat message.",
+          "speechRecognitionPermission": "Allow Flora to turn your voice into text for the chat."
         }
       ],
       [

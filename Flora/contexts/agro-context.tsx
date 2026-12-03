@@ -11,6 +11,8 @@ import * as FileSystem from "expo-file-system/legacy";
 import type { SoilScan } from "@/services/soil-scan";
 import type { VetListing } from '@/services/vet-directory';
 import type { FarmerAvatar } from "@/constants/farmer-avatars";
+import { onboardingRoles, type OnboardingRole } from "@/constants/onboarding-roles";
+import { clearSession } from "@/services/api";
 
 export type Post = {
   id: string;
@@ -28,7 +30,8 @@ export type Post = {
 };
 export const communityTopics = ["All Posts", "Saved", "Crop Issues", "Animal Health", "Market"] as const;
 type CommunityTopic = (typeof communityTopics)[number];
-type LocalPreferences = { defaultFeedTopic: CommunityTopic; notifications: boolean[]; profileAvatar: FarmerAvatar };
+type LocalAccount = { name: string; email: string; role: OnboardingRole };
+type LocalPreferences = { defaultFeedTopic: CommunityTopic; notifications: boolean[]; profileAvatar: FarmerAvatar; account?: LocalAccount };
 const preferenceDefaults: LocalPreferences = {
   defaultFeedTopic: "All Posts",
   notifications: [true, true, false, true],
@@ -285,13 +288,28 @@ async function readSavedPosts(): Promise<string[]> {
 async function readPreferences(): Promise<LocalPreferences> {
   const raw = await readLocal(preferencesKey);
   const stored = (raw ? JSON.parse(raw) : null) as Partial<LocalPreferences> | null;
+  const account = stored?.account;
   return {
     defaultFeedTopic: communityTopics.find(topic => topic === stored?.defaultFeedTopic) ?? preferenceDefaults.defaultFeedTopic,
     notifications: preferenceDefaults.notifications.map((value, i) =>
       typeof stored?.notifications?.[i] === "boolean" ? stored.notifications[i] : value),
     profileAvatar: stored?.profileAvatar === "female" || stored?.profileAvatar === "male" ? stored.profileAvatar : preferenceDefaults.profileAvatar,
+    account: account && typeof account.name === "string" && account.name.trim() && typeof account.email === "string" &&
+      onboardingRoles.some(role => role.id === account.role) ? account : undefined,
   };
 }
+
+function accountProfile(name: string) {
+  const handle = name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "_").replace(/^_+|_+$/g, "");
+  return { name, handle: `@${handle || "flora_user"}`, location: "", description: "" };
+}
+
+const sampleProfile = {
+  name: "Wisdom Mwamburi",
+  handle: "@wisdom_mwamburi",
+  location: "Kumasi, Ghana",
+  description: "3rd generation farmer | Maize & Cassava specialist | Using tech to grow smarter",
+};
 
 function useAgroState() {
   const [soilScans, setSoilScans] = useState<SoilScan[]>([]);
@@ -303,12 +321,8 @@ function useAgroState() {
   const [savedPostIds, setSavedPostIds] = useState<string[]>();
   const pendingSave = useRef(Promise.resolve());
   const [cart, setCart] = useState<Record<string, number>>({});
-  const [profile, setProfile] = useState({
-    name: "Wisdom Mwamburi",
-    handle: "@wisdom_mwamburi",
-    location: "Kumasi, Ghana",
-    description: "3rd generation farmer | Maize & Cassava specialist | Using tech to grow smarter",
-  });
+  const [profile, setProfile] = useState(sampleProfile);
+  const [demo, setDemo] = useState<{ profile: typeof sampleProfile; avatar: FarmerAvatar }>();
   const [preferences, setPreferences] = useState<Partial<LocalPreferences>>({});
   const [preferencesReady, setPreferencesReady] = useState(false);
   const pendingPreferences = useRef(Promise.resolve());
@@ -331,6 +345,7 @@ function useAgroState() {
     void readPreferences().catch(() => preferenceDefaults).then(stored => {
       if (!active) return;
       setPreferences(current => ({ ...stored, ...current }));
+      if (stored.account) setProfile(accountProfile(stored.account.name));
       setPreferencesReady(true);
     });
     return () => { active = false; };
@@ -350,7 +365,39 @@ function useAgroState() {
   }
 
   function setProfileAvatar(profileAvatar: FarmerAvatar) {
+    if (demo) {
+      setDemo(current => current && ({ ...current, avatar: profileAvatar }));
+      return;
+    }
     setPreferences(current => ({ ...current, profileAvatar }));
+  }
+
+  function setActiveProfile(next: typeof sampleProfile) {
+    if (demo) setDemo(current => current && ({ ...current, profile: next }));
+    else setProfile(next);
+  }
+
+  function startDemoSession() {
+    clearSession();
+    setDemo({
+      profile: { ...sampleProfile, name: "Flora Demo", handle: "@flora_demo", description: "Sample farm profile" },
+      avatar: preferenceDefaults.profileAvatar,
+    });
+  }
+
+  function endDemoSession() {
+    setDemo(undefined);
+  }
+
+  async function createLocalAccount(account: LocalAccount, profileAvatar: FarmerAvatar) {
+    if (!preferencesReady) throw new Error("Profile settings are still loading.");
+    const next = { ...preferenceDefaults, ...preferences, account, profileAvatar };
+    const operation = pendingPreferences.current.then(() => writeLocal(preferencesKey, next));
+    pendingPreferences.current = operation.catch(() => {});
+    await operation;
+    setPreferences(current => ({ ...current, account, profileAvatar }));
+    setProfile(accountProfile(account.name));
+    endDemoSession();
   }
 
   function toggleSavedPost(id: string) {
@@ -374,10 +421,15 @@ function useAgroState() {
     toggleSavedPost,
     cart,
     setCart,
-    profile,
-    setProfile,
-    profileAvatar: preferences.profileAvatar ?? preferenceDefaults.profileAvatar,
+    profile: demo?.profile ?? profile,
+    setProfile: setActiveProfile,
+    localAccount: preferences.account,
+    preferencesReady,
+    createLocalAccount,
+    profileAvatar: demo?.avatar ?? preferences.profileAvatar ?? preferenceDefaults.profileAvatar,
     setProfileAvatar,
+    startDemoSession,
+    endDemoSession,
     notifications: preferences.notifications ?? preferenceDefaults.notifications,
     setNotifications,
     defaultFeedTopic: preferences.defaultFeedTopic ?? preferenceDefaults.defaultFeedTopic,
