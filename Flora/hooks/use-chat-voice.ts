@@ -2,6 +2,12 @@ import * as Speech from 'expo-speech';
 import { useCallback, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
+export const speechLanguages = { en: 'en-KE', sw: 'sw-KE', fr: 'fr-FR', es: 'es-ES', pt: 'pt-PT' };
+
+export function appendDictation(draft: string, transcript: string) {
+  return [draft.trim(), transcript].filter(Boolean).join(' ').slice(0, 3000);
+}
+
 type VoiceStatus = 'idle' | 'starting' | 'listening' | 'finishing';
 type Recording = {
   subscriptions: { remove: () => void }[];
@@ -20,6 +26,7 @@ export function useChatVoice() {
   const [status, setStatus] = useState<VoiceStatus>('idle');
   const [speaking, setSpeaking] = useState<string>();
   const [voiceNotice, setVoiceNotice] = useState('');
+  const [transcriptPreview, setTranscriptPreview] = useState('');
 
   const cancelDictation = useCallback(() => {
     const attempt = recording.current;
@@ -27,6 +34,7 @@ export function useChatVoice() {
     recording.current = undefined;
     removeListeners(attempt);
     try { attempt.abort?.(); } catch { /* The recognizer may have already stopped. */ }
+    setTranscriptPreview('');
     setStatus('idle');
   }, []);
 
@@ -76,18 +84,20 @@ export function useChatVoice() {
     }
   }, [stopSpeaking]);
 
-  async function startDictation(lang: string, onTranscript: (text: string) => void) {
+  async function startDictation(lang: string, onTranscript: (text: string) => void, showInterim = false) {
     if (recording.current) return;
     const attempt: Recording = { subscriptions: [], transcript: '' };
     recording.current = attempt;
     setStatus('starting');
     setVoiceNotice('');
+    setTranscriptPreview('');
 
     const finish = () => {
       if (recording.current !== attempt) return false;
       recording.current = undefined;
       removeListeners(attempt);
       setStatus('idle');
+      setTranscriptPreview('');
       return true;
     };
 
@@ -115,7 +125,9 @@ export function useChatVoice() {
         }),
         recognizer.addListener('result', event => {
           const text = event.results[0]?.transcript.trim();
-          if (recording.current === attempt && event.isFinal && text) attempt.transcript = text;
+          if (recording.current !== attempt || !text) return;
+          if (event.isFinal) attempt.transcript = text;
+          if (showInterim) setTranscriptPreview(text);
         }),
         recognizer.addListener('end', () => {
           if (!finish()) return;
@@ -131,7 +143,7 @@ export function useChatVoice() {
             : event.error === 'no-speech' ? 'No speech was recognized. Try again.' : 'Voice input could not transcribe your message. Try again or type it instead.');
         }),
       );
-      recognizer.start({ lang, interimResults: false, continuous: false });
+      recognizer.start({ lang, interimResults: showInterim, continuous: false });
     } catch {
       if (recording.current === attempt) {
         cancelDictation();
@@ -151,5 +163,5 @@ export function useChatVoice() {
     }
   }
 
-  return { status, speaking, voiceNotice, setVoiceNotice, startDictation, finishDictation, readReply, stopVoice };
+  return { status, speaking, voiceNotice, transcriptPreview, setVoiceNotice, startDictation, finishDictation, readReply, stopSpeaking, stopVoice };
 }

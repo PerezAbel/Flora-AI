@@ -8,12 +8,14 @@ import { Icon } from '@/components/agro/ui';
 import { scanChatText } from '@/services/scan-chat';
 import { buildCareReply, type CareMode } from '@/services/care-guidance';
 import { useChatHistory } from '@/contexts/chat-history-context';
+import { useLanguage } from '@/contexts/language-context';
 import { useAgentData, type ScanEntry } from '@/contexts/agent-data-context';
+import { appendDictation, speechLanguages, useChatVoice } from '@/hooks/use-chat-voice';
 import { Camera } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
-import { type TextInputInstance, type ScrollViewInstance, ActivityIndicator, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type TextInputInstance, type ScrollViewInstance, ActivityIndicator, AppState, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 const modes = [{ id: 'crop', label: 'Plants' }, { id: 'animal', label: 'Animals' }, { id: 'soil', label: 'Soil' }] as const;
 
@@ -21,8 +23,10 @@ export default function HomeScreen() {
   const { mode: themeMode } = useTheme();
   const dark = themeMode === 'dark';
   const styles = useMemo(() => createStyles(dark), [dark]);
-  const { startConversation } = useChatHistory();
+  const { language, tr } = useLanguage();
+  const { startConversation, getSession, sendMessage, retryMessage } = useChatHistory();
   const { addUploadedSnapshot } = useAgentData();
+  const { status, voiceNotice, transcriptPreview, setVoiceNotice, startDictation, finishDictation, readReply, stopSpeaking, stopVoice } = useChatVoice();
   const [mode, setMode] = useState<CareMode | 'soil'>('crop');
   const [symptoms, setSymptoms] = useState('');
   const [image, setImage] = useState<string>();
@@ -32,15 +36,84 @@ export default function HomeScreen() {
   const [analyzing, setAnalyzing] = useState(false);
   const [result, setResult] = useState<ScanEntry>();
   const [analysisError, setAnalysisError] = useState('');
+  const [chatIds, setChatIds] = useState<Partial<Record<CareMode, string>>>({});
+  const [spokenReplies, setSpokenReplies] = useState(false);
   const scanPending = useRef(false);
   const input = useRef<TextInputInstance>(null);
   const scroll = useRef<ScrollViewInstance>(null);
-  const openChat = (scan?: ScanEntry) => {
+  const followChat = useRef(false);
+  const pendingReply = useRef<{ sessionId: string; index: number } | undefined>(undefined);
+  const chatId = mode === 'soil' ? undefined : chatIds[mode];
+  const chat = chatId ? getSession(chatId) : undefined;
+  const thinking = chat?.messages.some(message => message.status === 'thinking') ?? false;
+  const recording = status !== 'idle';
+  const lastReply = chat?.messages[chat.messages.length - 1];
+  const voiceStatus = status === 'listening' ? tr('Listening… Tap the microphone to finish.')
+    : status === 'starting' ? tr('Starting voice input…') : status === 'finishing' ? tr('Transcribing…') : voiceNotice;
+
+  const stopChatVoice = useCallback(() => {
+    pendingReply.current = undefined;
+    followChat.current = false;
+    stopVoice();
+  }, [stopVoice]);
+
+  useFocusEffect(useCallback(() => stopChatVoice, [stopChatVoice]));
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'background') stopChatVoice();
+    });
+    return () => subscription.remove();
+  }, [stopChatVoice]);
+  useEffect(() => {
+    const pending = pendingReply.current;
+    if (!chat || pending?.sessionId !== chat.id) return;
+    const reply = chat.messages[pending.index];
+    if (!reply || reply.status === 'thinking') return;
+    pendingReply.current = undefined;
+    if (spokenReplies && reply.role === 'assistant' && reply.status === 'complete') void readReply(reply.id, reply.text);
+  }, [chat, readReply, spokenReplies]);
+
+  const toggleDictation = () => {
+    if (status === 'listening') finishDictation();
+    else if (recording) stopVoice();
+    else {
+      input.current?.blur();
+      void startDictation(speechLanguages[language], text => setSymptoms(current => appendDictation(current, text)), true);
+    }
+  };
+
+  const toggleSpokenReplies = () => {
+    setSpokenReplies(!spokenReplies);
+    if (spokenReplies) void stopSpeaking();
+    else if (lastReply?.role === 'assistant') {
+      if (lastReply.status === 'complete') void readReply(lastReply.id, lastReply.text);
+      else if (chat && lastReply.status === 'thinking') pendingReply.current = { sessionId: chat.id, index: chat.messages.length - 1 };
+    }
+  };
+
+  const askInChat = () => {
+    const question = symptoms.trim();
+    if (!question || mode === 'soil' || thinking || recording) return;
+    followChat.current = true;
+    if (chat) {
+      pendingReply.current = { sessionId: chat.id, index: chat.messages.length + 1 };
+      sendMessage(chat.id, question);
+    } else {
+      const sessionId = startConversation(mode, question, async () => ({ text: buildCareReply(mode) }));
+      pendingReply.current = { sessionId, index: 1 };
+      setChatIds(current => ({ ...current, [mode]: sessionId }));
+    }
+    setVoiceNotice('');
+    setSymptoms('');
+    input.current?.blur();
+  };
+
+  const openChat = (scan: ScanEntry) => {
     if (mode === "soil") return;
     const question = symptoms.trim() || `Help me understand this ${mode === 'animal' ? 'animal' : 'plant'} check.`;
     const sessionId = startConversation(mode, question, async () => ({
-      text: scan ? scanChatText(scan) : buildCareReply(mode), scan,
-    }), scan?.imageUri);
+      text: scanChatText(scan), scan,
+    }), scan.imageUri);
     input.current?.blur();
     router.push({ pathname: '/chat-conversation', params: { sessionId } });
   };
@@ -106,7 +179,7 @@ export default function HomeScreen() {
             <Text style={styles.heading}>What Can I Do for{'\n'}You Today?</Text>
             <View style={styles.modes}>
               {modes.map((option) => (
-                <Pressable key={option.id} accessibilityRole="radio" aria-checked={mode === option.id} accessibilityState={{ checked: mode === option.id }} disabled={picking || analyzing} onPress={() => { setMode(option.id); setImage(undefined); setResult(undefined); setNotice(''); setAnalysisError(''); }} style={[styles.mode, mode === option.id && styles.modeActive]}>
+                <Pressable key={option.id} accessibilityRole="radio" aria-checked={mode === option.id} accessibilityState={{ checked: mode === option.id }} disabled={picking || analyzing || recording} onPress={() => { stopChatVoice(); setMode(option.id); setImage(undefined); setResult(undefined); setNotice(''); setAnalysisError(''); setVoiceNotice(''); }} style={[styles.mode, mode === option.id && styles.modeActive]}>
                   <Text style={[styles.modeText, mode === option.id && styles.modeTextActive]}>{option.label}</Text>
                 </Pressable>
               ))}
@@ -121,9 +194,30 @@ export default function HomeScreen() {
             </Pressable>}
           </View>
           {mode === 'soil' ? <SoilScanner /> : <>
-          <View style={styles.composer}>
+          {chat && <View style={styles.chatThread}>
+            {chat.messages.map((message, index) => (
+              <View key={message.id} style={message.role === 'assistant' ? styles.assistantMessage : styles.userMessage}>
+                <Text style={styles.sectionTitle}>{message.role === 'assistant' ? 'Flora AI' : tr('You')}</Text>
+                {message.status === 'thinking' ? (
+                  <Text accessibilityLiveRegion="polite" style={styles.muted}>{tr('AI is thinking…')}</Text>
+                ) : <Text selectable style={styles.body}>{message.text}</Text>}
+                {message.status === 'error' && <Pressable accessibilityRole="button" disabled={thinking || recording} style={styles.smallButton} onPress={() => {
+                  pendingReply.current = { sessionId: chat.id, index };
+                  retryMessage(chat.id, message.id);
+                }}><Text style={styles.actionText}>{tr('Try again')}</Text></Pressable>}
+              </View>
+            ))}
+          </View>}
+          <View style={styles.composer} onLayout={({ nativeEvent }) => {
+            if (!followChat.current || !chat) return;
+            scroll.current?.scrollTo({ y: Math.max(0, nativeEvent.layout.y - 220), animated: true });
+            if (!thinking) followChat.current = false;
+          }}>
             <Text style={styles.sectionTitle}>What have you noticed?</Text>
-            <TextInput ref={input} accessibilityLabel="Describe symptoms" multiline maxLength={3000} value={symptoms} onChangeText={(value) => { setSymptoms(value); }} placeholder={mode === 'crop' ? 'e.g. My tomato leaves are yellow with brown spots. It started 3 days ago…' : 'Species, age, symptoms, when they started, appetite and any treatment already given…'} placeholderTextColor={dark ? "#72917E" : "#637466"} style={styles.input} />
+            <TextInput ref={input} accessibilityLabel="Describe symptoms" multiline maxLength={3000} editable={!recording}
+              value={transcriptPreview ? appendDictation(symptoms, transcriptPreview) : symptoms} onChangeText={setSymptoms}
+              placeholder={mode === 'crop' ? 'e.g. My tomato leaves are yellow with brown spots. It started 3 days ago…' : 'Species, age, symptoms, when they started, appetite and any treatment already given…'} placeholderTextColor={dark ? "#72917E" : "#637466"} style={styles.input} />
+            {!!voiceStatus && <Text accessibilityLiveRegion="polite" style={styles.muted}>{voiceStatus}</Text>}
             {image && (
               <View style={styles.attachment}>
                 <Image source={{ uri: image }} style={styles.thumbnail} />
@@ -132,19 +226,37 @@ export default function HomeScreen() {
               </View>
             )}
             <View style={styles.actions}>
-              <Pressable accessibilityRole="button" disabled={picking || analyzing} onPress={() => void pick(true)} style={[styles.smallButton, styles.composerTool]}><Icon name="scan-outline" size={19} color={dark ? "#BFF8CF" : "#286542"} /><Text style={styles.actionText}>Scan</Text></Pressable>
-              <Pressable accessibilityRole="button" disabled={picking || analyzing} onPress={() => void pick(false)} style={[styles.smallButton, styles.composerTool]}><Icon name="image-outline" size={19} color={dark ? "#BFF8CF" : "#286542"} /><Text style={styles.actionText}>Upload</Text></Pressable>
-              <Pressable accessibilityRole="button" disabled={picking || analyzing} onPress={() => {
-                input.current?.blur();
-                router.push({ pathname: '/live-monitoring', params: { mode } });
-              }} style={[styles.smallButton, styles.composerTool]}>
-                <Icon name="videocam-outline" size={19} color={dark ? "#BFF8CF" : "#286542"} />
-                <Text style={styles.actionText}>Live monitoring</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" accessibilityLabel={image ? "Analyze photo" : "Review symptoms and care guidance"} disabled={picking || analyzing || (!symptoms.trim() && !image)} onPress={() => image ? void analyzePhoto() : openChat()} style={[styles.send, !symptoms.trim() && !image && { opacity: 0.4 }]}><Icon name="arrow-forward" color={dark ? "#03210E" : "#FFFFFF"} /></Pressable>
+              <Pressable accessibilityRole="button" disabled={picking || analyzing || recording} onPress={() => void pick(true)} style={[styles.smallButton, styles.composerTool]}><Icon name="scan-outline" size={19} color={dark ? "#BFF8CF" : "#286542"} /><Text style={styles.actionText}>Scan</Text></Pressable>
+              <Pressable accessibilityRole="button" disabled={picking || analyzing || recording} onPress={() => void pick(false)} style={[styles.smallButton, styles.composerTool]}><Icon name="image-outline" size={19} color={dark ? "#BFF8CF" : "#286542"} /><Text style={styles.actionText}>Upload</Text></Pressable>
+            </View>
+            <View style={styles.actions}>
+              <View style={styles.voiceTools}>
+                <Pressable accessibilityRole="button" disabled={picking || analyzing || recording} onPress={() => {
+                  input.current?.blur();
+                  router.push({ pathname: '/live-monitoring', params: { mode } });
+                }} style={[styles.smallButton, styles.composerTool, styles.voiceTool]}>
+                  <Icon name="videocam-outline" size={19} color={dark ? "#BFF8CF" : "#286542"} />
+                  <Text style={[styles.actionText, styles.voiceToolText]}>Live monitoring</Text>
+                </Pressable>
+                <Pressable accessibilityRole="button" disabled={picking || analyzing || thinking} onPress={toggleDictation}
+                  style={[styles.smallButton, styles.composerTool, styles.voiceTool, recording && styles.voiceToolActive]}>
+                  <Icon name={recording ? 'stop-circle-outline' : 'mic-outline'} size={19} color={dark ? '#BFF8CF' : '#286542'} />
+                  <Text style={[styles.actionText, styles.voiceToolText]}>{tr(status === 'listening' ? 'Finish speaking' : recording ? 'Cancel voice input' : 'Voice chat')}</Text>
+                </Pressable>
+                <Pressable accessibilityRole="switch" accessibilityLabel={tr('Spoken replies')} accessibilityState={{ checked: spokenReplies, disabled: recording }}
+                  disabled={recording} onPress={toggleSpokenReplies}
+                  style={[styles.smallButton, styles.composerTool, styles.voiceTool, spokenReplies && styles.voiceToolActive]}>
+                  <Icon name={spokenReplies ? 'volume-high-outline' : 'volume-off-outline'} size={19} color={dark ? '#BFF8CF' : '#286542'} />
+                  <Text style={[styles.actionText, styles.voiceToolText]}>{tr('Spoken replies')}</Text>
+                </Pressable>
+              </View>
+              <Pressable accessibilityRole="button" accessibilityLabel={tr(image && !symptoms.trim() ? 'Analyze photo' : 'Send message')}
+                disabled={picking || analyzing || thinking || recording || (!symptoms.trim() && !image)}
+                onPress={() => symptoms.trim() ? askInChat() : void analyzePhoto()}
+                style={[styles.send, (thinking || recording || (!symptoms.trim() && !image)) && { opacity: 0.4 }]}><Icon name="arrow-forward" color={dark ? "#03210E" : "#FFFFFF"} /></Pressable>
             </View>
             {image && (
-              <Pressable accessibilityRole="button" disabled={picking || analyzing} onPress={() => void analyzePhoto()} style={[styles.primary, (picking || analyzing) && { opacity: 0.6 }]}>
+              <Pressable accessibilityRole="button" disabled={picking || analyzing || recording} onPress={() => void analyzePhoto()} style={[styles.primary, (picking || analyzing || recording) && { opacity: 0.6 }]}>
                 {analyzing ? <ActivityIndicator color={dark ? '#05240E' : '#FFFFFF'} /> : <Icon name="scan-outline" color={dark ? '#05240E' : '#FFFFFF'} />}
                 <Text style={styles.primaryText}>{analyzing ? 'Analyzing photo…' : analysisError ? 'Retry analysis' : 'Analyze photo'}</Text>
               </Pressable>
@@ -211,6 +323,13 @@ const createStyles = (dark: boolean) => StyleSheet.create({
   input: { color: (dark ? '#E1F9E8' : '#1C3022'), fontSize: 14, lineHeight: 22, minHeight: 82, maxHeight: 180, textAlignVertical: 'top', paddingVertical: 8 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   composerTool: { gap: 4, paddingHorizontal: 8 },
+  voiceTools: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
+  voiceTool: { flexShrink: 1 },
+  voiceToolActive: { borderWidth: 1, borderColor: dark ? '#70ED97' : '#286542' },
+  voiceToolText: { flexShrink: 1 },
+  chatThread: { gap: 8 },
+  assistantMessage: { borderRadius: 16, padding: 14, gap: 5, backgroundColor: dark ? '#0C2114' : '#FFFFFF' },
+  userMessage: { alignSelf: 'flex-end', maxWidth: '92%', borderRadius: 16, padding: 12, gap: 4, backgroundColor: dark ? '#163421' : '#E7EDE1' },
   smallButton: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, minHeight: 44, backgroundColor: (dark ? '#163421' : '#E7EDE1'), borderRadius: 24 },
   actionText: { color: (dark ? '#BCE9C9' : '#286542'), fontSize: 12 },
   send: { marginLeft: 'auto', width: 44, height: 44, borderRadius: 22, backgroundColor: (dark ? '#70ED97' : '#286542'), alignItems: 'center', justifyContent: 'center' },

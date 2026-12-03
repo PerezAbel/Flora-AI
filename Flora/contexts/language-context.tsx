@@ -280,6 +280,7 @@ const sw: Record<string, string> = {
 };
 
 const primaryTranslations: Record<string, [string, string, string, string]> = {
+  'Spoken replies': ['Majibu kwa sauti', 'Réponses vocales', 'Respuestas en voz alta', 'Respostas em voz alta'],
   'Welcome back': ['Karibu tena', 'Bon retour', 'Te damos la bienvenida de nuevo', 'Boas-vindas de volta'],
   'Continue with local profile': ['Endelea na wasifu wa kifaa hiki', 'Continuer avec le profil local', 'Continuar con el perfil local', 'Continuar com o perfil local'],
   'Use demo account': ['Tumia akaunti ya majaribio', 'Utiliser le compte de démonstration', 'Usar la cuenta de demostración', 'Usar a conta de demonstração'],
